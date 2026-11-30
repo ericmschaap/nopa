@@ -2,7 +2,7 @@
 // a supporter sees it, driven through the real supporter page with Chromium's fake microphone.
 import { expect, test } from '@playwright/test';
 import { SERVICE_ROLE_KEY, SUPABASE_URL, SUPPORTER_URL } from './local.mjs';
-import { admin, day, newAthlete, seedCorner, seedSession, sendNote } from './helpers.mjs';
+import { admin, day, newAthlete, rpc, seedCorner, seedSession, sendNote } from './helpers.mjs';
 
 let corner, hard, long;
 const link = (token) => `${SUPPORTER_URL}/?c=${token}`;
@@ -15,11 +15,16 @@ test.beforeEach(async () => {
   long = await seedSession(corner, 3, 'long', 75);
 });
 
-/** Pick tomorrow's hard one and get to the recorder. */
-async function openRecorder(page) {
+/** Pick tomorrow's hard one and get to the message (writing is the default). */
+async function openMessage(page) {
   await cell(page, 1).click();
   await page.locator('#p-go').click();
   await expect(page.getByRole('heading', { name: "For tomorrow's hard one" })).toBeVisible();
+}
+/** ... and switch to recording. */
+async function openRecorder(page) {
+  await openMessage(page);
+  await page.getByRole('button', { name: 'Say it' }).click();
 }
 async function record(page, ms = 1500) {
   await page.getByRole('button', { name: 'Record', exact: true }).click();
@@ -35,6 +40,7 @@ test('share-links R2: the link shows whose goal it is, the goal and the day, wit
   await expect(page.getByRole('heading', { name: 'My first 10K' })).toBeVisible();
   await expect(page.getByText('13 June 2027')).toBeVisible();
   await expect(page.getByText('Pick a day to be there for Sam.')).toBeVisible();
+  await expect(page.getByText('Sam opens them on the morning of that day.')).toBeVisible();
 });
 
 test('share-links R3: an unknown or missing token fails gently', async ({ page }) => {
@@ -112,7 +118,7 @@ test('recording R2 + R5 + R6: send for a chosen day; stored for that session as 
   await page.getByLabel('Your first name').fill('Anna');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
-  await expect(page.getByText("Sam will hear you somewhere along tomorrow's hard one.")).toBeVisible();
+  await expect(page.getByText("Sam will see it on the morning of tomorrow's hard one.")).toBeVisible();
 
   const notes = await notesOf(corner);
   expect(notes).toHaveLength(1);
@@ -134,8 +140,7 @@ test('recording R2 + R5 + R6: send for a chosen day; stored for that session as 
   expect(peak).toBeGreaterThan(500);
 
   // Back on the calendar that day now shows someone is there.
-  await page.getByRole('button', { name: 'no thanks' }).click();
-  await page.getByRole('button', { name: 'Back to the calendar' }).click();
+  await page.getByRole('button', { name: 'Back to the calendar', exact: true }).click();
   await expect(cell(page, 1).locator('.m i:not(.none)')).toHaveCount(1);
 });
 
@@ -143,10 +148,11 @@ test('recording R6: "any time" stores a message for no particular day', async ({
   await page.goto(link(corner.share_token));
   await page.getByRole('button', { name: 'Or any time' }).click();
   await expect(page.getByRole('heading', { name: 'Any time' })).toBeVisible();
+  await page.getByRole('button', { name: 'Say it' }).click();
   await record(page);
   await page.getByLabel('Your first name').fill('Ben');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.getByText('Sam will hear you the next time they train.')).toBeVisible();
+  await expect(page.getByText('Sam can open it whenever they like.')).toBeVisible();
   const [note] = await notesOf(corner);
   expect(note.session_id).toBeNull();
 });
@@ -156,7 +162,7 @@ test('recording R6: with no plan yet, a message can still be left', async ({ pag
   await page.goto(link(bare.share_token));
   await expect(page.getByText("Leave a message for Sam's next training day.")).toBeVisible();
   await page.getByRole('button', { name: 'Leave a message' }).click();
-  await expect(page.getByRole('button', { name: 'Record', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Your message')).toBeVisible();
 });
 
 test('recording R2: no first name, nothing is sent', async ({ page }) => {
@@ -169,32 +175,69 @@ test('recording R2: no first name, nothing is sent', async ({ page }) => {
   expect(await notesOf(corner)).toHaveLength(0);
 });
 
-test('recording R3: optional contact is stored after sending', async ({ page }) => {
+test('recording R7: writing is the default; a written message is stored with no audio', async ({ page }) => {
   await page.goto(link(corner.share_token));
-  await openRecorder(page);
-  await record(page);
-  await page.getByLabel('Your first name').fill('Anna');
+  await openMessage(page);
+  await expect(page.getByRole('button', { name: 'Write' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await page.getByLabel('Want to know when Sam has heard it?').fill('anna@example.com');
-  await page.getByRole('button', { name: 'Let me know' }).click();
-  await expect(page.getByText("We'll let you know when Sam has listened.")).toBeVisible();
-
+  await expect(page.getByRole('alert')).toContainText('Write a few words first.');
+  await page.getByLabel('Your message').fill('  Go well tomorrow, I am cheering from here.  ');
+  await page.getByLabel('Your first name').fill('Mum');
+  await expect(page.getByText('Only Sam can open it.')).toBeVisible();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
   const [note] = await notesOf(corner);
-  const contacts = (await admin(`/rest/v1/note_contacts?note_id=eq.${note.id}`)).json;
-  expect(contacts.map((c) => c.contact)).toEqual(['anna@example.com']);
+  expect([note.kind, note.body, note.audio_path, note.session_id]).toEqual(['text', 'Go well tomorrow, I am cheering from here.', null, hard.id]);
 });
 
-test('recording R3: skipping the contact stores none and asks nothing more', async ({ page }) => {
+test('recording R3: no contact is asked for any more', async ({ page }) => {
   await page.goto(link(corner.share_token));
-  await openRecorder(page);
-  await record(page);
+  await openMessage(page);
+  await page.getByLabel('Your message').fill('Hi');
   await page.getByLabel('Your first name').fill('Ben');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await page.getByRole('button', { name: 'no thanks' }).click();
-  await expect(page.getByText('Thank you for being there.')).toBeVisible();
-  await expect(page.getByLabel('Want to know when Sam has heard it?')).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
+  await expect(page.getByText(/email|phone/i)).toHaveCount(0);
+});
+
+test('recording R9 + R10: the sender sees when it was opened, and can remove it', async ({ page }) => {
+  await page.goto(link(corner.share_token));
+  await openMessage(page);
+  await page.getByLabel('Your message').fill('First');
+  await page.getByLabel('Your first name').fill('Anna');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to the calendar', exact: true }).click();
+  await expect(page.locator('#p-mine')).toContainText('not opened yet');
 
   const [note] = await notesOf(corner);
-  expect(note.sender_name).toBe('Ben');
-  expect((await admin(`/rest/v1/note_contacts?note_id=eq.${note.id}`)).json).toEqual([]);
+  await admin(`/rest/v1/notes?id=eq.${note.id}`, { method: 'PATCH', body: { heard_at: new Date().toISOString() } });
+  await page.reload();
+  await expect(page.locator('#p-mine')).toContainText('opened');
+  await expect(page.locator('#p-mine')).not.toContainText('not opened');
+  // The name is remembered for next time.
+  await page.getByRole('button', { name: 'Or any time' }).click();
+  await expect(page.getByLabel('Your first name')).toHaveValue('Anna');
+  await page.getByRole('button', { name: 'back to the calendar', exact: true }).click();
+
+  await page.locator('#p-mine').getByRole('button', { name: 'remove' }).click();
+  await expect(page.locator('#p-mine')).toBeHidden();
+  expect(await notesOf(corner)).toHaveLength(0);
+});
+
+test('recording R10: remove right after sending', async ({ page }) => {
+  await page.goto(link(corner.share_token));
+  await openMessage(page);
+  await page.getByLabel('Your message').fill('Oops, wrong person');
+  await page.getByLabel('Your first name').fill('Anna');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'remove my message' }).click();
+  await expect(page.getByText('Your message is removed.')).toBeVisible();
+  expect(await notesOf(corner)).toHaveLength(0);
+});
+
+test('share-links: opening a link is counted, with no name', async ({ page }) => {
+  await page.goto(link(corner.share_token));
+  await expect(page.getByRole('heading', { name: 'My first 10K' })).toBeVisible();
+  await expect.poll(async () => (await admin(`/rest/v1/events?corner_id=eq.${corner.id}&kind=eq.link_opened`)).json.length).toBe(1);
+  void rpc;
 });

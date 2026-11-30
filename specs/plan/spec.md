@@ -15,8 +15,9 @@ Not built: importing a plan from Garmin, Polar, a calendar or a file.
 ### R1 — A usual week fills the calendar
 The system SHALL let the athlete say, for each weekday, whether they rest or train and, if
 they train, whether it is an easy one, a hard one or a long one and roughly how long. It
-SHALL fill the calendar with those sessions from today for 12 weeks, or up to the finish day
-if that is sooner, and SHALL let the athlete change the usual week later.
+SHALL fill the calendar with those sessions from today up to the finish day (at most two
+years; changed in 012, it used to stop after 12 weeks), and SHALL let the athlete change the
+usual week later. Both calendars page five weeks at a time up to the finish day.
 
 - GIVEN an athlete who has just named a goal
   WHEN they accept the suggested week (Tuesday hard, Thursday easy, Sunday long)

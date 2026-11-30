@@ -1,5 +1,9 @@
 # Capability: heard-tracking
 
+**Since change 012 "heard" means opened:** a written message read, or a voice message started.
+The column stays `notes.heard_at` until the rename in 011. How a message gets opened is in
+`specs/messages/spec.md`; the rules below (owner only, first time wins, no signal) still hold.
+
 A note is marked as heard, with the time, once the athlete has heard it.
 
 Status: built in change 005; shown per calendar day since change 009. Server: `mark_note_heard` in `supabase/migrations/`. App:

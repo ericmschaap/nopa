@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { createCorner } from '../lib/api';
 import { validateCorner, type Corner } from '../lib/corner';
-import { Button, Field, Oops, Title } from '../ui/kit';
+import { Body, Button, Field, Oops, Title } from '../ui/kit';
+import { fonts, useTheme } from '../ui/theme';
 
 export function CreateCornerScreen(props: { first: boolean; onCreated: (c: Corner) => void; onCancel: () => void }) {
+  const t = useTheme();
   const [who, setWho] = useState('');
   const [name, setName] = useState('');
   const [day, setDay] = useState('');
@@ -30,14 +32,29 @@ export function CreateCornerScreen(props: { first: boolean; onCreated: (c: Corne
 
   return (
     <View style={{ gap: 26 }}>
-      <Title>What are you working towards?</Title>
+      {props.first ? (
+        <View style={{ gap: 10 }}>
+          <Title>Your people, on the days you train</Title>
+          <Body soft>Pick a goal and send one link to the people close to you. They leave you a few words or a voice message for your training days, and you open them that morning. No account, for you or for them.</Body>
+        </View>
+      ) : <Title>What are you working towards?</Title>}
       <Field label="Your first name" value={who} onChangeText={setWho} maxLength={30} autoComplete="given-name" />
       <Field label="Your goal" value={name} onChangeText={setName} maxLength={80} placeholder="A first 10K, a mountain, a long ride…" />
-      <View style={{ flexDirection: 'row', gap: 14 }}>
-        <Field flex={1} label="Day" value={day} onChangeText={digits(setDay)} keyboardType="number-pad" maxLength={2} placeholder="DD" />
-        <Field flex={1} label="Month" value={month} onChangeText={digits(setMonth)} keyboardType="number-pad" maxLength={2} placeholder="MM" />
-        <Field flex={1.4} label="Year" value={year} onChangeText={digits(setYear)} keyboardType="number-pad" maxLength={4} placeholder="YYYY" />
-      </View>
+      {Platform.OS === 'web' ? (
+        // The browser's own date picker: no day-month-year typing on a phone.
+        <View>
+          <Text style={{ fontFamily: fonts.sans, fontSize: 15, color: t.pencil, marginBottom: 2 }}>The day</Text>
+          <input type="date" aria-label="The day" value={year && month && day ? `${year.padStart(4, '0')}-${month.padStart(2, '0')}-${day.padStart(2, '0')}` : ''}
+            onChange={(e) => { const [y = '', m = '', d = ''] = e.currentTarget.value.split('-'); setYear(y); setMonth(m); setDay(d); }}
+            style={{ fontFamily: fonts.sans, fontSize: 17, color: t.ink, background: 'transparent', border: 0, borderBottom: `1px solid ${t.ink}`, padding: '8px 0', minHeight: 46, width: '100%', colorScheme: 'light dark' }} />
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row', gap: 14 }}>
+          <Field flex={1} label="Day" value={day} onChangeText={digits(setDay)} keyboardType="number-pad" maxLength={2} placeholder="DD" />
+          <Field flex={1} label="Month" value={month} onChangeText={digits(setMonth)} keyboardType="number-pad" maxLength={2} placeholder="MM" />
+          <Field flex={1.4} label="Year" value={year} onChangeText={digits(setYear)} keyboardType="number-pad" maxLength={4} placeholder="YYYY" />
+        </View>
+      )}
       {error ? <Oops>{error}</Oops> : null}
       <View style={{ gap: 10 }}>
         <Button label={saving ? 'Saving…' : 'Begin'} kind="main" disabled={saving} onPress={submit} />

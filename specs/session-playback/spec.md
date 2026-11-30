@@ -2,6 +2,11 @@
 
 The athlete taps Start, puts the phone away, and hears their people through the session.
 
+**Phase 2. Paused for phase 1 by change 012 (30 Nov 2026):** the athlete opens messages on
+request instead (`specs/messages/spec.md`). The logic below stays in `athlete/src/lib/` and
+its unit tests keep running; the Start button and `SessionScreen.tsx` are gone until the
+native app proves locked-phone playback (#6, #12).
+
 Status: built in change 004; length and choice of messages now come from the plan (change 009). Logic: `athlete/src/lib/schedule.ts`, `session.ts`. Audio:
 `athlete/src/lib/audio.ts` (expo-audio). Screens: `CornerScreen.tsx`, `SessionScreen.tsx`.
 Verified by unit tests beside the logic and `e2e/session.spec.mjs` (web build).

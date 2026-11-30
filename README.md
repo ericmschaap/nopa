@@ -2,8 +2,9 @@
 
 Nopa (Luxembourgish for *neighbour*) lets the people around someone working towards an
 athletic goal be there on the way. Friends and family pick a training day from a link and
-record a short voice message; the athlete hears them spread through that session, over their
-own music, with the phone locked away.
+leave a few words or a short voice message; the athlete opens them on the morning of that day.
+(Phase 1. Hearing them spread through the session with the phone locked is phase 2, waiting
+on the native app: `changes/010-stack-decision`.)
 
 This is a working first version of the whole loop. What is built is specified in
 [`specs/`](specs/product.md). Work in progress is in [`changes/`](changes/) and in
@@ -39,33 +40,26 @@ cd athlete && npx expo start --web     # athlete app in a browser tab   (leave r
 
 `athlete/.env.example` and `supporter/config.js` already point at the local stack.
 
-## Walk the full loop (in the browser, about 3 minutes)
+## Walk the full loop (in the browser, about 2 minutes)
 
 1. **You:** in the athlete tab, give your first name, a goal and its day, tap **Begin**.
-   Accept the suggested usual week with **Fill my calendar**. You land on your calendar.
-   If today is not a training day, tap today and add "an easy one".
+   Accept the suggested usual week with **Fill my calendar**. You land on Today and your calendar.
 2. Tap **Send your link** (in the browser this copies it).
-3. **A friend:** paste the link into a new tab or a private window. They see your goal, the
-   weeks side by side, and the calendar with a hollow dot under each training day. Tap
-   today, **Be the first**, **Record**, say something, **Stop**, listen back, add a first
-   name, **Send**. Leave a contact or tap **no thanks**.
-4. **You:** back in the athlete tab tap **look for new messages**. Today now has a dot and
-   "One message is waiting for you". Tap **start as a 2-minute test** (development builds
-   only; **Start** uses the planned length).
-5. Wait about a minute: one message in a 2-minute session plays at the 1-minute mark. The
-   screen shows who is with you, then the session closes by itself.
-6. Tap **Back to the calendar**. Today reads "Anna was with you." and the top of the screen
-   reads "One week side by side".
-
-There is also a no-backend demo of both sides in `demo/nopa-demo.html`, published as a Claude
-artifact, for looking at the flow without running anything.
+3. **A friend:** paste the link into a private window. They see your goal, the weeks side by
+   side and the calendar. Tap **Or any time** (or a day), write a few words (or **Say it** to
+   record), add a first name, **Send**.
+4. **You:** tap **look for new messages**. Under Today: "One message is waiting for you". Tap
+   **Read** (or **Play**).
+5. **The friend:** back on the calendar, "What you sent" now says **opened**, and the weeks side
+   by side show this week kept.
 
 ## Try it hosted
 
 GitHub Pages serves `main`: the athlete app's web build at https://ericmschaap.github.io/nopa/app/
 and the supporter page at https://ericmschaap.github.io/nopa/supporter/, both on the hosted
 Supabase project. After changing `athlete/`, run `npm run athlete:publish-web` and commit `app/`.
-The web build cannot test locked-screen playback.
+Phase 1 needs nothing more than this web build. The morning message needs the `nopa-cron`
+edge function and its secrets (see `.env.example`).
 
 ## Run it on a real phone
 
@@ -79,7 +73,7 @@ Frankfurt) already has the migrations applied, and `athlete/.env.hosted` and
 
 ```bash
 npm test          # athlete: type check + 35 unit tests (plan, spacing, session engine, outbox, ...)
-npm run db:test   # 40 tests of the server rules against local Supabase
+npm run db:test   # 54 tests of the server rules against local Supabase
 npm run e2e       # 34 Playwright tests: builds the athlete web app, then drives both sides
 ```
 
@@ -91,22 +85,24 @@ that checks it in the archived change's `tasks.md`.
 ## How it works, briefly
 
 - **No accounts to manage.** The athlete app signs in anonymously on first launch.
-  Supporters use the public key and can only do three things: read a circle's name, date and
-  streak by its link token; upload a WAV; attach a note (and optionally a contact) to it.
+  Senders use the public key and can only: read a circle's name, date, plan and streak by its
+  link token; upload a WAV into that link's folder; send a message; see whether their own
+  messages were opened, and remove them.
 - **Notes are WAV.** The supporter's browser converts whatever it recorded to mono 16-bit
   WAV, so every phone can play every note with no server transcoding.
 - **Plan.** A usual week (which days, and whether each is an easy, hard or long one) fills a
   calendar. Friends pick a day from it, or "any time".
-- **Spacing.** A session plays the messages left for its day, the "any time" ones and any
-  missed earlier. N messages in a session of length D play at D × i / (N + 1): evenly spread,
-  never at the start.
-- **Phone away.** Notes are downloaded before the session starts. A silent track keeps the
-  app alive in the background; around each note the audio mode switches to "duck others"
-  and back, so the athlete's own audio dips and returns.
-- **Heard.** A note that plays to the end is saved as heard on the phone, then sent to the
-  server with its time; marks made with no signal go out later.
-- **Streak.** One per circle, in ISO weeks (UTC): consecutive weeks in which anyone sent a
-  note. The current week stays open until it ends.
+- **Opening.** Under Today the athlete sees everything left for today or earlier, and the "any
+  time" ones, as cards. Messages for a later day stay closed until that morning. Reading or
+  starting to play marks a message opened (saved on the phone first, sent when there is signal).
+- **Morning message.** Web push, no account: a job every 15 minutes (`nopa-cron`) sends one line
+  between 7 and 12 local time on a training day with messages waiting.
+- **Deleting.** A sender removes their message with a token only their browser holds; the athlete
+  removes any message or the whole goal. Audio is purged from storage within 15 minutes.
+- **In-session playback (phase 2).** The spacing and session engine in `athlete/src/lib/` stay,
+  tested, for the native app.
+- **Streak.** One per circle, in ISO weeks (UTC): consecutive weeks in which the athlete opened
+  a message. The current week stays open until it ends.
 
 ## Working on it
 
