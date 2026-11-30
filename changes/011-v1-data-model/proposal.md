@@ -1,6 +1,8 @@
 # 011 — v1 data model
 
-Status: **proposed, waiting for Eric.** GitHub issue: #5.
+Status: **proposed, waiting for Eric.** GitHub issue: #5. Points 3 and 4 (deletion) and the
+intent of point 5 (no contacts kept) were built in change 012; points 1 and 2 (renames) still
+wait for Eric's OK.
 
 ## Why
 

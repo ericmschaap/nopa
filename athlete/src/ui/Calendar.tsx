@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { calendarDays, dayOfMonth, monthsShown, type DayDots } from '../lib/plan';
 import { fonts, useTheme } from './theme';
@@ -9,16 +10,31 @@ export type CalendarDay = {
   label: string;
 };
 
-/** Five weeks from this Monday. Filled dots are messages waiting, a hollow dot is a session with no one yet. */
-export function Calendar(props: { today: string; selected: string | null; days: Record<string, CalendarDay>; onPick: (day: string) => void }) {
+/** Five weeks at a time from this Monday, paging to the finish date. Filled dots are messages waiting, a hollow dot is a session with no one yet. */
+export function Calendar(props: {
+  today: string; selected: string | null; days: Record<string, CalendarDay>; onPick: (day: string) => void;
+  /** The last day worth showing (the finish date): paging stops there. */
+  lastDay: string;
+}) {
   const t = useTheme();
-  const days = calendarDays(props.today);
+  const [page, setPage] = useState(0);
+  const days = calendarDays(props.today, 5, page);
   const dot = (key: string, color: string, hollow = false) => (
     <View key={key} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: hollow ? 'transparent' : color, borderWidth: hollow ? 1.2 : 0, borderColor: color }} />
   );
   return (
     <View>
-      <Text style={{ fontFamily: fonts.sans, fontSize: 16, color: t.pencil, marginBottom: 10 }}>{monthsShown(days)}</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="earlier weeks" disabled={page === 0} onPress={() => setPage((p) => p - 1)}
+          style={{ minWidth: 44, minHeight: 36, justifyContent: 'center', opacity: page === 0 ? 0 : 1 }}>
+          <Text style={{ fontFamily: fonts.sans, fontSize: 20, color: t.pencil }}>‹</Text>
+        </Pressable>
+        <Text style={{ fontFamily: fonts.sans, fontSize: 16, color: t.pencil }}>{monthsShown(days)}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="later weeks" disabled={days[days.length - 1] >= props.lastDay} onPress={() => setPage((p) => p + 1)}
+          style={{ minWidth: 44, minHeight: 36, justifyContent: 'center', alignItems: 'flex-end', opacity: days[days.length - 1] >= props.lastDay ? 0 : 1 }}>
+          <Text style={{ fontFamily: fonts.sans, fontSize: 20, color: t.pencil }}>›</Text>
+        </Pressable>
+      </View>
       <View style={{ flexDirection: 'row' }}>
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((w, i) => (
           <Text key={i} style={{ flex: 1, textAlign: 'center', fontFamily: fonts.sans, fontSize: 13, color: t.pencil, paddingBottom: 6 }}>{w}</Text>

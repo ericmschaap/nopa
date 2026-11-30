@@ -1,4 +1,5 @@
 // Small helpers for talking to the local Supabase stack with plain fetch.
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { ANON_KEY, SERVICE_ROLE_KEY, SUPABASE_URL } from './local.mjs';
 
@@ -56,7 +57,8 @@ export function makeWav(seconds = 1, hz = 440) {
   return new Uint8Array(buf);
 }
 
-export const newAudioPath = () => `inbox/${randomUUID()}.wav`;
+/** Where a sender holding this corner's link may upload. */
+export const newAudioPath = (corner) => `inbox/${corner.share_token}/${randomUUID()}.wav`;
 
 export function uploadAudio(path, bytes, opts = {}) {
   return api(`/storage/v1/object/notes/${path}`, {
@@ -64,19 +66,35 @@ export function uploadAudio(path, bytes, opts = {}) {
   });
 }
 
-/** Do what the supporter page does: upload a file, then submit the note. Returns the note id. */
-export async function sendNote(corner, senderName = 'Anna', { seconds = 1, createdAt, sessionId = null } = {}) {
-  const path = newAudioPath();
+/** Do what the supporter page does for a voice message: upload, then submit. Returns { id, delete_token }. */
+export async function sendVoice(corner, senderName = 'Anna', { seconds = 1, createdAt, sessionId = null } = {}) {
+  const path = newAudioPath(corner);
   const up = await uploadAudio(path, makeWav(seconds));
   if (!up.ok) throw new Error(`upload failed: ${JSON.stringify(up.json)}`);
-  const r = await rpc('submit_note', {
+  const r = await rpc('submit_message', {
     p_token: corner.share_token, p_sender_name: senderName, p_audio_path: path, p_duration_ms: Math.round(seconds * 1000), p_session_id: sessionId,
   });
-  if (!r.ok) throw new Error(`submit_note failed: ${JSON.stringify(r.json)}`);
-  if (createdAt) {
-    await admin(`/rest/v1/notes?id=eq.${r.json}`, { method: 'PATCH', body: { created_at: createdAt } });
-  }
-  return r.json;
+  if (!r.ok) throw new Error(`submit_message failed: ${JSON.stringify(r.json)}`);
+  if (createdAt) await admin(`/rest/v1/notes?id=eq.${r.json[0].id}`, { method: 'PATCH', body: { created_at: createdAt } });
+  return r.json[0];
+}
+
+/** A written message. Returns { id, delete_token }. */
+export async function sendText(corner, senderName = 'Anna', body = 'Go well today!', { createdAt, sessionId = null } = {}) {
+  const r = await rpc('submit_message', { p_token: corner.share_token, p_sender_name: senderName, p_body: body, p_session_id: sessionId });
+  if (!r.ok) throw new Error(`submit_message failed: ${JSON.stringify(r.json)}`);
+  if (createdAt) await admin(`/rest/v1/notes?id=eq.${r.json[0].id}`, { method: 'PATCH', body: { created_at: createdAt } });
+  return r.json[0];
+}
+
+/** A voice message; returns its id (most tests only need that). */
+export async function sendNote(corner, senderName = 'Anna', opts = {}) {
+  return (await sendVoice(corner, senderName, opts)).id;
+}
+
+/** Mark a note opened at a given time, straight in the database (for streak set-up). */
+export async function setOpened(id, openedAt) {
+  await admin(`/rest/v1/notes?id=eq.${id}`, { method: 'PATCH', body: { created_at: openedAt, heard_at: openedAt } });
 }
 
 export async function getNote(id) {
@@ -97,4 +115,9 @@ export async function seedSession(corner, offset, kind = 'easy', minutes = 30) {
   });
   if (!r.ok) throw new Error(`seedSession failed: ${JSON.stringify(r.json)}`);
   return r.json[0];
+}
+
+/** Run SQL as postgres in the local database container, for set-up the API cannot do. */
+export function sql(query) {
+  return execFileSync('docker', ['exec', 'supabase_db_nopa', 'psql', '-U', 'postgres', '-tAc', query], { encoding: 'utf8' }).trim();
 }

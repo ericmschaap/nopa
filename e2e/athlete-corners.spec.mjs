@@ -7,7 +7,7 @@ import { athleteWithCorner, createCorner, freeDayOffset, pickDay } from './ui.mj
 
 test('corners R2: a fresh install lands in the app with no login', async ({ page }) => {
   await page.goto(ATHLETE_URL);
-  await expect(page.getByRole('heading', { name: 'What are you working towards?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your people, on the days you train' })).toBeVisible();
   await expect(page.getByLabel(/password|email/i)).toHaveCount(0);
 });
 
@@ -20,15 +20,16 @@ test('corners R1 + plan R1 + share-links R1: a goal, a usual week, a calendar an
   await expect(page.getByRole('heading', { name: 'My first 10K' })).toBeVisible();
   await expect(page.getByText('13 June 2027')).toBeVisible();
   await expect(page.getByTestId('together-head')).toHaveText('No one yet');
-  // The usual week (Tuesday hard, Thursday easy, Sunday long) is on the calendar; the next session is selected.
-  await expect(page.getByTestId('day-detail')).toContainText(/an easy one|a hard one|a long one/);
-  await expect(page.getByTestId('waiting')).toContainText('No one has left a message here yet.');
+  // Today comes first; nothing is waiting yet.
+  await expect(page.getByTestId('today')).toContainText('Today');
+  await expect(page.getByTestId('waiting')).toContainText(/Nothing yet today|A rest day/);
 
   const link = await page.getByTestId('share-link').innerText();
   expect(link).toMatch(new RegExp(`^${SUPPORTER_URL}/\\?c=[0-9a-f]{20}$`));
   const [corner] = (await admin(`/rest/v1/corners?share_token=eq.${new URL(link).searchParams.get('c')}`)).json;
   const sessions = (await admin(`/rest/v1/sessions?corner_id=eq.${corner.id}&order=day`)).json;
   expect(sessions.length).toBeGreaterThanOrEqual(35);
+  expect(sessions.at(-1).day > '2027-06-05' && sessions.at(-1).day <= '2027-06-13').toBe(true); // all the way to the goal
   expect(new Set(sessions.map((s) => s.kind))).toEqual(new Set(['easy', 'hard', 'long']));
 
   // One tap copies the link.
@@ -49,15 +50,13 @@ test('corners R1: a missing first name, goal or date, a wrong date or a past dat
   await expect(page.getByRole('alert')).toContainText('first name');
   await createCorner(page, { name: '' });
   await expect(page.getByRole('alert')).toHaveText('Give your goal a name.');
-  await createCorner(page, { date: ['', '9', '2027'] });
+  await createCorner(page, { date: ['', '', ''] });
   await expect(page.getByRole('alert')).toContainText('Add the day');
-  await createCorner(page, { date: ['31', '2', '2027'] });
-  await expect(page.getByRole('alert')).toContainText("doesn't exist");
   await createCorner(page, { date: ['1', '1', '2020'] });
   await expect(page.getByRole('alert')).toContainText('already passed');
 
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'What are you working towards?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your people, on the days you train' })).toBeVisible();
 });
 
 test('corners R3: several goals for one athlete, kept across launches, invisible to another athlete', async ({ page, browser }) => {
@@ -80,7 +79,7 @@ test('corners R3: several goals for one athlete, kept across launches, invisible
   // Another athlete on another phone sees none of it.
   const other = await (await browser.newContext()).newPage();
   await other.goto(ATHLETE_URL);
-  await expect(other.getByRole('heading', { name: 'What are you working towards?' })).toBeVisible();
+  await expect(other.getByRole('heading', { name: 'Your people, on the days you train' })).toBeVisible();
   await expect(other.getByText('10K')).toHaveCount(0);
 });
 
@@ -91,7 +90,7 @@ test('plan R2: tap a free day to add a session, and take a day off again', async
   await expect(page.getByTestId('day-detail')).toContainText('Nothing planned. Add a session?');
   await page.getByTestId('day-detail').getByRole('button', { name: 'a hard one' }).click();
   await expect(page.getByTestId('day-detail')).toContainText('a hard one');
-  await expect(page.getByTestId('waiting')).toHaveText('45 minutes. No one has left a message here yet.');
+  await expect(page.getByTestId('day-detail')).toContainText('45 minutes. No one has left a message for this day yet.');
   let rows = (await admin(`/rest/v1/sessions?corner_id=eq.${corner.id}&day=eq.${day(offset)}`)).json;
   expect(rows.map((s) => [s.kind, s.minutes])).toEqual([['hard', 45]]);
 

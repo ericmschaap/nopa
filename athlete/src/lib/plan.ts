@@ -32,9 +32,9 @@ export function daysBetween(from: string, to: string): number {
 export function weekdayIndex(iso: string): number { return (parse(iso).getDay() + 6) % 7; }
 export function dayOfMonth(iso: string): number { return parse(iso).getDate(); }
 
-/** The days a calendar shows: whole weeks, starting on the Monday of today's week. */
-export function calendarDays(today: string, weeks = 5): string[] {
-  const start = addDays(today, -weekdayIndex(today));
+/** The days a calendar shows: whole weeks, starting on the Monday of today's week (or `page` blocks later). */
+export function calendarDays(today: string, weeks = 5, page = 0): string[] {
+  const start = addDays(today, -weekdayIndex(today) + page * weeks * 7);
   return Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i));
 }
 /** "November" or "November – December" for the days shown. */
@@ -86,19 +86,47 @@ export function notesForSession<N extends PlanNote>(session: PlanSession, sessio
 
 export type DayDots = { waiting: number; heard: number };
 
+/** The day a note's session is on, or null for "any time" (or a session that was taken off). */
+function sessionDay(n: PlanNote, sessions: PlanSession[]): string | null {
+  if (!n.session_id) return null;
+  return sessions.find((s) => s.id === n.session_id)?.day ?? null;
+}
+
 /**
- * What the athlete's calendar shows under each day: messages waiting on upcoming sessions
- * (carried-over and "any time" ones sit on the next session), and messages heard that day.
+ * The messages the athlete can open now, oldest first: unopened ones left for today or an
+ * earlier day, and the "any time" ones. Messages for a later day stay closed until that day.
+ */
+export function openNow<N extends PlanNote>(sessions: PlanSession[], notes: N[], today: string): N[] {
+  return notes
+    .filter((n) => {
+      if (n.heard_at) return false;
+      const day = sessionDay(n, sessions);
+      return day === null || day <= today;
+    })
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
+
+/** Messages opened on a given (local) day, oldest first: they stay there to read or play again. */
+export function openedOn<N extends PlanNote>(notes: N[], day: string): N[] {
+  return notes.filter((n) => n.heard_at && isoDay(new Date(n.heard_at)) === day).sort((a, b) => a.heard_at!.localeCompare(b.heard_at!));
+}
+
+/** How many unopened messages wait for a later day. */
+export function closedFor(sessions: PlanSession[], notes: PlanNote[], day: string): number {
+  return notes.filter((n) => !n.heard_at && sessionDay(n, sessions) === day).length;
+}
+
+/**
+ * What the athlete's calendar shows under each day: messages waiting (today holds everything
+ * that can be opened now; a later day holds the ones left for it), and messages opened that day.
  */
 export function dotsByDay(sessions: PlanSession[], notes: PlanNote[], today: string): Record<string, DayDots> {
   const out: Record<string, DayDots> = {};
   const at = (day: string) => (out[day] ??= { waiting: 0, heard: 0 });
-  const upcoming = sessions.filter((s) => s.day >= today).sort((a, b) => a.day.localeCompare(b.day));
-  const upcomingIds = new Set(upcoming.map((s) => s.id));
   for (const n of notes) {
     if (n.heard_at) { at(isoDay(new Date(n.heard_at))).heard++; continue; }
-    if (n.session_id && upcomingIds.has(n.session_id)) at(upcoming.find((s) => s.id === n.session_id)!.day).waiting++;
-    else if (upcoming.length) at(upcoming[0].day).waiting++;
+    const day = sessionDay(n, sessions);
+    at(day !== null && day > today ? day : today).waiting++;
   }
   return out;
 }
@@ -117,14 +145,14 @@ export function togetherLines(streakWeeks: number, thisWeekKept: boolean, who?: 
       : { head: 'No one yet', sub: 'Send your link to the people close to you.' };
   }
   const head = streakWeeks === 1 ? 'One week side by side' : `${streakWeeks} weeks side by side`;
-  const every = streakWeeks === 1 ? 'this week' : `every week for ${streakWeeks} weeks`;
-  if (!who) return { head, sub: thisWeekKept ? `Someone has been with you ${every}.` : `Someone has been with you ${every}. This week is still open.` };
-  return {
-    head,
-    sub: thisWeekKept
-      ? `Someone has been there for ${who} ${every}${streakWeeks === 1 ? '' : ', this week too'}.`
-      : `Someone has been there for ${who} ${every}. This week is still open. Will it be you?`,
-  };
+  if (!who) {
+    const every = streakWeeks === 1 ? 'This week you opened' : `Every week for ${streakWeeks} weeks you have opened`;
+    return { head, sub: `${every} a message from your circle.${thisWeekKept ? '' : ' This week is still open.'}` };
+  }
+  const count = streakWeeks === 1
+    ? `This week ${who} opened a message from someone in the circle.`
+    : `Every week for ${streakWeeks} weeks, ${who} has opened a message from someone in the circle.`;
+  return { head, sub: thisWeekKept ? count : `${count} This week is still open. Will it be you?` };
 }
 
 export function waitingLine(n: number): string {

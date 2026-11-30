@@ -7,6 +7,8 @@ export type Corner = {
   athlete_name: string;
   finish_date: string; // YYYY-MM-DD
   share_token: string;
+  /** Private: opens this goal on another phone or browser. */
+  owner_token: string;
   created_at: string;
 };
 
@@ -49,6 +51,11 @@ export function validateCorner(input: CornerInput, today: Date = new Date()): Co
 /** The link an athlete sends to their people. */
 export function shareLink(supporterUrl: string, shareToken: string): string {
   return `${supporterUrl.replace(/\/+$/, '')}/?c=${encodeURIComponent(shareToken)}`;
+}
+
+/** "Your own link": the athlete app with the owner token. Keep it private. */
+export function ownLink(appUrl: string, ownerToken: string): string {
+  return `${appUrl.replace(/\/+$/, '')}/?own=${encodeURIComponent(ownerToken)}`;
 }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

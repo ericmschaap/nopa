@@ -7,6 +7,7 @@
   var SAMPLE_RATE = 22050;      // stored messages are mono 16-bit WAV at this rate
   var MAX_SECONDS = 60;
   var WEEKS = 5;
+  var MAX_CHARS = 1000;
   var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   var DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
   var TITLES = { easy: 'an easy one', hard: 'a hard one', long: 'a long one' };
@@ -20,7 +21,10 @@
   var target = null;            // the session the message is for; null is "any time"
   var recording = null;
   var note = null;              // { wav, durationMs, url }
-  var sentNoteId = null;
+  var mode = 'text';            // 'text' or 'voice'
+  var page = 0;                 // which block of weeks the calendar shows, 0 = this week
+  var lastSent = null;          // { t: delete token, ... } of the message just sent
+  var status = {};              // delete token -> opened_at, from the server
 
   // ---------- backend ----------
   function headers(extra) {
@@ -50,6 +54,29 @@
     b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
     var h = Array.prototype.map.call(b, function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join('');
     return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+
+  // ---------- what this browser sent (kept only here, to show "opened" and to remove it) ----------
+  var KEY = 'nopa.sent.' + token;
+  function mine() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
+  function saveMine(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { /* private mode: nothing kept */ } }
+  function rememberName(name) { try { localStorage.setItem('nopa.name', name); } catch (e) { /* fine */ } }
+  function savedName() { try { return localStorage.getItem('nopa.name') || ''; } catch (e) { return ''; } }
+  function loadStatus() {
+    var list = mine();
+    if (!list.length) return Promise.resolve();
+    return rpc('my_sent_messages', { p_delete_tokens: list.map(function (m) { return m.t; }) }).then(function (rows) {
+      var known = {};
+      status = {};
+      (rows || []).forEach(function (r) { known[r.delete_token] = true; status[r.delete_token] = r.opened_at; });
+      // Removed by the athlete, or gone with the goal: forget it here too.
+      saveMine(list.filter(function (m) { return known[m.t]; }));
+    }).catch(function () { /* show what we have */ });
+  }
+  function removeMine(t) {
+    return rpc('remove_my_message', { p_delete_token: t }).then(function () {
+      saveMine(mine().filter(function (m) { return m.t !== t; }));
+    });
   }
 
   // ---------- days and words ----------
@@ -89,9 +116,9 @@
       sub = 'One message from you and ' + name + ' is not doing this alone.';
     } else {
       head = weeks === 1 ? 'One week side by side' : weeks + ' weeks side by side';
-      var every = weeks === 1 ? 'this week' : 'every week for ' + weeks + ' weeks';
-      sub = kept ? 'Someone has been there for ' + name + ' ' + every + (weeks === 1 ? '' : ', this week too') + '.'
-        : 'Someone has been there for ' + name + ' ' + every + '. This week is still open. Will it be you?';
+      var count = weeks === 1 ? 'This week ' + name + ' opened a message from someone in the circle.'
+        : 'Every week for ' + weeks + ' weeks, ' + name + ' has opened a message from someone in the circle.';
+      sub = kept ? count : count + ' This week is still open. Will it be you?';
     }
     var b = el('b', null, head); b.id = 'together-head'; box.appendChild(b);
     var s = el('span', 'soft', sub); s.id = 'together-sub'; box.appendChild(s);
@@ -100,7 +127,11 @@
   // ---------- the calendar ----------
   function drawCalendar() {
     var box = $('p-cal'), today = iso(new Date());
-    var start = addDays(today, -((parse(today).getDay() + 6) % 7)), end = addDays(start, WEEKS * 7 - 1);
+    var first = addDays(today, -((parse(today).getDay() + 6) % 7));
+    var start = addDays(first, page * WEEKS * 7), end = addDays(start, WEEKS * 7 - 1);
+    var lastDay = plan.length ? plan[plan.length - 1].day : today;
+    $('p-prev').disabled = page === 0;
+    $('p-next').disabled = end >= lastDay;
     box.textContent = '';
     var a = parse(start).getMonth(), z = parse(end).getMonth();
     box.appendChild(el('div', 'mo', a === z ? MONTHS[a] : MONTHS[a] + ' – ' + MONTHS[z]));
@@ -128,7 +159,10 @@
     $('p-name').textContent = corner.name;
     $('p-date').textContent = fmtDate(corner.finish_date);
     document.title = corner.name + ' – Nopa';
+    $('p-why').textContent = 'Leave ' + who() + ' a few words or a short voice message for one of the training days. ' +
+      who() + ' opens them on the morning of that day.';
     drawTogether();
+    drawMine();
     var today = iso(new Date()), open = plan.filter(function (s) { return s.day >= today; });
     $('p-ask').textContent = open.length ? 'Pick a day to be there for ' + who() + '.' : 'Leave a message for ' + who() + "'s next training day.";
     $('p-any').textContent = open.length ? 'Or any time' : 'Leave a message';
@@ -143,10 +177,32 @@
       box.appendChild(go);
     }
   }
+  function sentLabel(m) {
+    var today = iso(new Date());
+    if (!m.day) return 'Any time';
+    return m.day < today ? DAYS[parse(m.day).getDay()] + ' ' + parse(m.day).getDate() + ' ' + MONTHS[parse(m.day).getMonth()] : dayLabel(m.day);
+  }
+  function drawMine() {
+    var list = mine(), box = $('p-mine-list');
+    $('p-mine').hidden = !list.length;
+    box.textContent = '';
+    list.forEach(function (m) {
+      var row = el('div'), left = el('span');
+      left.appendChild(document.createTextNode(sentLabel(m) + (m.kind === 'voice' ? ', voice' : ', written') + ' · '));
+      left.appendChild(el('span', status[m.t] ? 'opened' : 'soft', status[m.t] ? 'opened' : 'not opened yet'));
+      var rm = el('button', 'txt', 'remove');
+      rm.onclick = function () {
+        rm.disabled = true;
+        removeMine(m.t).then(function () { return load(); }).then(drawPick).catch(function () { rm.disabled = false; });
+      };
+      row.appendChild(left); row.appendChild(rm); box.appendChild(row);
+    });
+  }
   function load() {
     return Promise.all([rpc('get_corner_by_token', { p_token: token }), rpc('get_plan_by_token', { p_token: token })]).then(function (r) {
       if (!r[0] || !r[0].length) { var e = new Error('not found'); e.notFound = true; throw e; }
       corner = r[0][0]; plan = r[1] || [];
+      return loadStatus();
     });
   }
 
@@ -190,8 +246,28 @@
     return new Blob([hd.buffer, pcm.buffer], { type: 'audio/wav' });
   }
 
-  // ---------- recording ----------
-  function step(which) { $('n-record').hidden = which !== 'record'; $('n-review').hidden = which !== 'review'; }
+  // ---------- writing or recording ----------
+  function step(which) {
+    $('n-record').hidden = mode !== 'voice' || which !== 'record';
+    $('n-review').hidden = mode !== 'voice' || which !== 'review';
+  }
+  function setMode(next) {
+    if (next !== 'voice') stopRecording();
+    mode = next;
+    $('n-mode-text').setAttribute('aria-pressed', String(mode === 'text'));
+    $('n-mode-voice').setAttribute('aria-pressed', String(mode === 'voice'));
+    $('n-text').hidden = mode !== 'text';
+    $('n-hint').textContent = mode === 'text'
+      ? "Say hello, share a memory, anything you'd say if you were alongside."
+      : 'Hearing your voice can mean a lot. Say it as you would if you were alongside.';
+    step(note ? 'review' : 'record');
+    $('n-send-oops').hidden = true;
+    if (mode === 'text') setTimeout(function () { $('n-body').focus(); }, 0);
+  }
+  function countChars() {
+    var left = MAX_CHARS - $('n-body').value.length;
+    $('n-count').textContent = left < 200 ? left + ' characters left' : '';
+  }
   function resetRecord() {
     $('n-timer').hidden = true; $('n-rec').textContent = 'Record'; $('n-rec').className = 'btn main'; $('n-rec').disabled = false;
   }
@@ -200,7 +276,10 @@
     target = session;
     $('n-for').textContent = session ? 'For ' + phrase(session) : 'Any time';
     $('n-rec-oops').hidden = true; $('n-send-oops').hidden = true;
-    resetRecord(); step('record'); show('note');
+    $('n-privacy').textContent = 'Only ' + who() + ' can open it. You can remove it from this page at any time, and it is deleted if ' +
+      who() + ' deletes the goal.';
+    if (!$('n-first').value) $('n-first').value = savedName();
+    resetRecord(); setMode(mode); show('note');
   }
   function startRecording() {
     $('n-rec-oops').hidden = true;
@@ -239,6 +318,7 @@
       note = { wav: wav, durationMs: Math.round((mono.length / SAMPLE_RATE) * 1000), url: URL.createObjectURL(wav) };
       $('n-preview').src = note.url;
       resetRecord(); step('review');
+      $('n-send-oops').hidden = true;
     }).catch(function () {
       resetRecord();
       recordError("That recording didn't come through. Please try once more.");
@@ -246,62 +326,77 @@
   }
 
   // ---------- sending ----------
+  function sendError(msg) { var oops = $('n-send-oops'); oops.textContent = msg; oops.hidden = false; }
   function sendNote() {
-    var name = $('n-first').value.trim(), oops = $('n-send-oops');
-    oops.hidden = true;
+    var name = $('n-first').value.trim(), body = $('n-body').value.trim();
+    $('n-send-oops').hidden = true;
+    if (mode === 'text' && !body) { sendError('Write a few words first.'); $('n-body').focus(); return; }
+    if (mode === 'voice' && !note) { sendError('Record your message first, or switch to writing.'); return; }
     if (!name) {
-      oops.textContent = 'Add your first name, so ' + who() + ' knows it is you.'; oops.hidden = false;
+      sendError('Add your first name, so ' + who() + ' knows it is you.');
       $('n-first').focus();
       return;
     }
     $('n-send').disabled = true; $('n-redo').disabled = true; $('n-send').textContent = 'Sending…';
-    var path = 'inbox/' + uuid() + '.wav';
-    uploadWav(path, note.wav).then(function () {
-      return rpc('submit_note', { p_token: token, p_sender_name: name, p_audio_path: path, p_duration_ms: note.durationMs, p_session_id: target ? target.id : null });
-    }).then(function (noteId) {
-      sentNoteId = noteId;
+    var send;
+    if (mode === 'text') {
+      send = rpc('submit_message', { p_token: token, p_sender_name: name, p_body: body, p_session_id: target ? target.id : null });
+    } else {
+      var path = 'inbox/' + token + '/' + uuid() + '.wav';
+      send = uploadWav(path, note.wav).then(function () {
+        return rpc('submit_message', { p_token: token, p_sender_name: name, p_audio_path: path, p_duration_ms: note.durationMs, p_session_id: target ? target.id : null });
+      });
+    }
+    send.then(function (rows) {
+      lastSent = { t: rows[0].delete_token, day: target ? target.day : null, kind: mode, at: new Date().toISOString() };
+      saveMine(mine().concat([lastSent]));
+      rememberName(name);
       $('n-preview').pause();
-      $('t-line').textContent = target ? who() + ' will hear you somewhere along ' + phrase(target) + '.' : who() + ' will hear you the next time they train.';
-      $('t-contact-label').textContent = 'Want to know when ' + who() + ' has heard it?';
-      $('t-contact').value = ''; $('t-oops').hidden = true;
-      $('t-ask').hidden = false; $('t-done').hidden = true; $('t-another').hidden = true;
+      $('n-body').value = ''; countChars();
+      if (note) { URL.revokeObjectURL(note.url); note = null; }
+      $('t-line').textContent = target
+        ? who() + ' will see it on the morning of ' + phrase(target) + '.'
+        : who() + ' can open it whenever they like.';
+      $('t-later').textContent = 'Come back to this link to see when ' + who() + ' has opened it.';
+      $('t-remove').disabled = false; $('t-remove').textContent = 'remove my message';
       show('sent');
       load().catch(function () {});   // so the calendar and the weeks side by side are fresh
-    }).catch(function () {
-      oops.textContent = "Your message didn't go through. Check your connection and try again."; oops.hidden = false;
+    }).catch(function (e) {
+      sendError(/too_many/.test(e && e.message)
+        ? 'A lot of messages have arrived for ' + who() + ' in the last hour. Please try again a little later.'
+        : "Your message didn't go through. Check your connection and try again.");
     }).then(function () {
       $('n-send').disabled = false; $('n-redo').disabled = false; $('n-send').textContent = 'Send';
     });
   }
 
-  // ---------- optional contact ----------
-  function contactDone(message) {
-    $('t-ask').hidden = true; $('t-done').textContent = message; $('t-done').hidden = false; $('t-another').hidden = false;
-  }
-  function saveContact() {
-    var contact = $('t-contact').value.trim(), oops = $('t-oops');
-    oops.hidden = true;
-    if (contact.length < 3) { oops.textContent = 'Add an email or phone number, or choose "no thanks".'; oops.hidden = false; return; }
-    $('t-save').disabled = true;
-    rpc('add_note_contact', { p_note_id: sentNoteId, p_contact: contact }).then(function () {
-      contactDone("We'll let you know when " + who() + ' has listened.');
-    }).catch(function () {
-      oops.textContent = "That didn't save. Please try again."; oops.hidden = false;
-    }).then(function () { $('t-save').disabled = false; });
-  }
-
   function init() {
     $('p-any').onclick = function () { openNote(null); };
+    $('p-prev').onclick = function () { page = Math.max(0, page - 1); drawCalendar(); };
+    $('p-next').onclick = function () { page++; drawCalendar(); };
     $('n-back').onclick = function () { stopRecording(); $('n-preview').pause(); show('pick'); };
+    $('n-mode-text').onclick = function () { setMode('text'); };
+    $('n-mode-voice').onclick = function () { setMode('voice'); };
+    $('n-body').oninput = countChars;
     $('n-rec').onclick = function () { recording ? stopRecording() : startRecording(); };
     $('n-redo').onclick = function () { $('n-preview').pause(); step('record'); };
     $('n-send').onclick = sendNote;
-    $('t-save').onclick = saveContact;
-    $('t-skip').onclick = function () { contactDone('All done. Thank you for being there.'); };
     $('t-another').onclick = function () { picked = null; drawPick(); show('pick'); };
+    $('t-remove').onclick = function () {
+      $('t-remove').disabled = true;
+      removeMine(lastSent.t).then(function () {
+        $('t-line').textContent = 'Your message is removed.'; $('t-later').textContent = '';
+        $('t-remove').textContent = 'removed';
+        return load();
+      }).catch(function () { $('t-remove').disabled = false; });
+    };
+    $('t-own').href = CONFIG.appUrl || '../app/';
 
     if (!token) { show('notfound'); return; }
-    load().then(function () { drawPick(); show('pick'); }).catch(function (e) { show(e && e.notFound ? 'notfound' : 'offline'); });
+    load().then(function () {
+      drawPick(); show('pick');
+      rpc('log_link_opened', { p_token: token }).catch(function () {});
+    }).catch(function (e) { show(e && e.notFound ? 'notfound' : 'offline'); });
   }
 
   init();

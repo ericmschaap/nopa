@@ -3,7 +3,7 @@ import type { Kind, PlanSession, UsualWeek } from './plan';
 import type { Streak } from './streak';
 import { supabase } from './supabase';
 
-const CORNER_COLUMNS = 'id, name, athlete_name, finish_date, share_token, created_at';
+const CORNER_COLUMNS = 'id, name, athlete_name, finish_date, share_token, owner_token, created_at';
 
 export async function listCorners(): Promise<Corner[]> {
   const { data, error } = await supabase.from('corners').select(CORNER_COLUMNS).order('finish_date');
@@ -26,9 +26,14 @@ export type NoteRow = {
   /** The session it was left for; null is "any time". */
   session_id: string | null;
   sender_name: string;
-  audio_path: string;
-  duration_ms: number;
+  kind: 'voice' | 'text';
+  /** Written messages only. */
+  body: string | null;
+  /** Voice messages only. */
+  audio_path: string | null;
+  duration_ms: number | null;
   created_at: string;
+  /** When the athlete opened it (read it, or started playing it). */
   heard_at: string | null;
 };
 
@@ -36,7 +41,7 @@ export type NoteRow = {
 export async function listNotes(cornerId: string): Promise<NoteRow[]> {
   const { data, error } = await supabase
     .from('notes')
-    .select('id, session_id, sender_name, audio_path, duration_ms, created_at, heard_at')
+    .select('id, session_id, sender_name, kind, body, audio_path, duration_ms, created_at, heard_at')
     .eq('corner_id', cornerId)
     .order('created_at');
   if (error) throw error;
@@ -81,5 +86,42 @@ export async function removeSession(sessionId: string): Promise<void> {
 /** Fill the calendar from a usual week, starting today. */
 export async function setUsualWeek(cornerId: string, week: UsualWeek, from: string): Promise<void> {
   const { error } = await supabase.rpc('set_usual_week', { p_corner_id: cornerId, p_week: week, p_from: from });
+  if (error) throw error;
+}
+
+/** Take a message out of the circle (and its audio out of storage). */
+export async function removeNote(noteId: string): Promise<void> {
+  const { error } = await supabase.rpc('remove_note', { p_note_id: noteId });
+  if (error) throw error;
+}
+
+/** Delete a goal with its plan and every message in it. */
+export async function deleteCorner(cornerId: string): Promise<void> {
+  const { error } = await supabase.rpc('delete_corner', { p_corner_id: cornerId });
+  if (error) throw error;
+}
+
+/** A new share link; the old one stops working. Returns the new token. */
+export async function newShareToken(cornerId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('new_share_token', { p_corner_id: cornerId });
+  if (error) throw error;
+  return data as string;
+}
+
+/** Bring a goal to this browser or phone with its owner token ("your own link"). */
+export async function claimCorner(ownerToken: string): Promise<void> {
+  const { error } = await supabase.rpc('claim_corner', { p_owner_token: ownerToken });
+  if (error) throw error;
+}
+
+export async function savePushSubscription(sub: { endpoint: string; p256dh: string; auth: string }, timeZone: string): Promise<void> {
+  const { error } = await supabase.rpc('save_push_subscription', {
+    p_endpoint: sub.endpoint, p_p256dh: sub.p256dh, p_auth: sub.auth, p_time_zone: timeZone,
+  });
+  if (error) throw error;
+}
+
+export async function removePushSubscription(endpoint: string): Promise<void> {
+  const { error } = await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint);
   if (error) throw error;
 }

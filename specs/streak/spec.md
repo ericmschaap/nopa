@@ -12,12 +12,17 @@ Status: built in change 006; shown as weeks side by side since change 009. Serve
 
 ### R1 — One streak for the whole circle
 The system SHALL keep a single streak per circle, counted in weeks (ISO weeks, Monday to
-Sunday, UTC): the number of consecutive weeks in which at least one note was sent to the
-circle by anyone. It is computed from the notes when read; nothing is stored.
+Sunday, UTC): the number of consecutive weeks in which the athlete opened at least one
+message from anyone in the circle (changed in 012; it used to count messages sent). It is
+computed from the notes when read; nothing is stored.
 
-- GIVEN notes from Anna in week 1, Ben in week 2 and Anna in week 3, and today is in week 3
+- GIVEN messages from Anna, Ben and Anna opened in weeks 1, 2 and 3, and today is in week 3
   WHEN the streak is read
   THEN it is 3.
+
+- GIVEN messages sent this week that the athlete has not opened
+  WHEN the streak is read
+  THEN this week is not yet kept.
 
 - GIVEN three notes all sent in the same week
   WHEN the streak is read

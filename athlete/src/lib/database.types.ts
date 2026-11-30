@@ -1,244 +1,388 @@
-// Generated from the hosted Supabase project (ref ltukqsljtzqfgpvlkdtd) on 2026-11-27.
-// Do not edit by hand: regenerate after every migration
-// (`npx supabase gen types typescript --project-id ltukqsljtzqfgpvlkdtd`).
 
-export type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: Json | undefined }
-  | Json[]
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "17.1"
-  }
-  public: {
-    Tables: {
-      corners: {
-        Row: {
-          athlete_name: string
-          created_at: string
-          finish_date: string
-          id: string
-          name: string
-          owner_id: string
-          share_token: string
-        }
-        Insert: {
-          athlete_name?: string
-          created_at?: string
-          finish_date: string
-          id?: string
-          name: string
-          owner_id?: string
-          share_token?: string
-        }
-        Update: {
-          athlete_name?: string
-          created_at?: string
-          finish_date?: string
-          id?: string
-          name?: string
-          owner_id?: string
-          share_token?: string
-        }
-        Relationships: []
-      }
-      note_contacts: {
-        Row: {
-          contact: string
-          created_at: string
-          note_id: string
-        }
-        Insert: {
-          contact: string
-          created_at?: string
-          note_id: string
-        }
-        Update: {
-          contact?: string
-          created_at?: string
-          note_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "note_contacts_note_id_fkey"
-            columns: ["note_id"]
-            isOneToOne: true
-            referencedRelation: "notes"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      notes: {
-        Row: {
-          audio_path: string
-          corner_id: string
-          created_at: string
-          duration_ms: number
-          heard_at: string | null
-          id: string
-          sender_name: string
-          session_id: string | null
-        }
-        Insert: {
-          audio_path: string
-          corner_id: string
-          created_at?: string
-          duration_ms: number
-          heard_at?: string | null
-          id?: string
-          sender_name: string
-          session_id?: string | null
-        }
-        Update: {
-          audio_path?: string
-          corner_id?: string
-          created_at?: string
-          duration_ms?: number
-          heard_at?: string | null
-          id?: string
-          sender_name?: string
-          session_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "notes_corner_id_fkey"
-            columns: ["corner_id"]
-            isOneToOne: false
-            referencedRelation: "corners"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "notes_session_id_fkey"
-            columns: ["session_id"]
-            isOneToOne: false
-            referencedRelation: "sessions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sessions: {
-        Row: {
-          corner_id: string
-          day: string
-          id: string
-          kind: string
-          minutes: number
-        }
-        Insert: {
-          corner_id: string
-          day: string
-          id?: string
-          kind: string
-          minutes: number
-        }
-        Update: {
-          corner_id?: string
-          day?: string
-          id?: string
-          kind?: string
-          minutes?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sessions_corner_id_fkey"
-            columns: ["corner_id"]
-            isOneToOne: false
-            referencedRelation: "corners"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
+  
+  "graphql_public": {
+          Tables: {
+            [_ in never]: never
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "graphql":
+{ Args: { "extensions"?: Json,"operationName"?: string,"query"?: string,"variables"?: Json }; Returns: Json
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        },"public": {
+          Tables: {
+            "audio_to_delete": {
+                  Row: {
+                    "path": string,"queued_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "path": string,"queued_at"?: string
+                  }
+                  Update: {
+                    "path"?: string,"queued_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"corners": {
+                  Row: {
+                    "athlete_name": string,"created_at": string,"finish_date": string,"id": string,"name": string,"owner_id": string,"owner_token": string,"share_token": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "athlete_name"?: string,"created_at"?: string,"finish_date": string,"id"?: string,"name": string,"owner_id"?: string,"owner_token"?: string,"share_token"?: string
+                  }
+                  Update: {
+                    "athlete_name"?: string,"created_at"?: string,"finish_date"?: string,"id"?: string,"name"?: string,"owner_id"?: string,"owner_token"?: string,"share_token"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"events": {
+                  Row: {
+                    "corner_id": string | null,"created_at": string,"id": number,"kind": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "corner_id"?: string | null,"created_at"?: string,"id"?: never,"kind": string
+                  }
+                  Update: {
+                    "corner_id"?: string | null,"created_at"?: string,"id"?: never,"kind"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "events_corner_id_fkey"
+      columns: ["corner_id"]
+isOneToOne: false
+      referencedRelation: "corners"
+      referencedColumns: ["id"]
     }
-    Views: {
-      [_ in never]: never
+                  ]
+                },"note_contacts": {
+                  Row: {
+                    "contact": string,"created_at": string,"note_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contact": string,"created_at"?: string,"note_id": string
+                  }
+                  Update: {
+                    "contact"?: string,"created_at"?: string,"note_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "note_contacts_note_id_fkey"
+      columns: ["note_id"]
+isOneToOne: true
+      referencedRelation: "notes"
+      referencedColumns: ["id"]
     }
-    Functions: {
-      add_note_contact: {
-        Args: { p_contact: string; p_note_id: string }
-        Returns: undefined
-      }
-      assert_corner_owner: { Args: { p_corner_id: string }; Returns: undefined }
-      corner_streak: {
-        Args: { p_corner_id: string; p_today?: string }
-        Returns: {
-          streak_weeks: number
-          this_week_kept: boolean
-        }[]
-      }
-      get_corner_by_token: {
-        Args: { p_token: string }
-        Returns: {
-          athlete_name: string
-          finish_date: string
-          name: string
-          streak_weeks: number
-          this_week_kept: boolean
-        }[]
-      }
-      get_plan_by_token: {
-        Args: { p_token: string }
-        Returns: {
-          day: string
-          id: string
-          kind: string
-          messages: number
-          minutes: number
-        }[]
-      }
-      mark_note_heard: {
-        Args: { p_heard_at?: string; p_note_id: string }
-        Returns: string
-      }
-      my_corner_streaks: {
-        Args: never
-        Returns: {
-          corner_id: string
-          streak_weeks: number
-          this_week_kept: boolean
-        }[]
-      }
-      remove_session: { Args: { p_session_id: string }; Returns: undefined }
-      set_session: {
-        Args: {
-          p_corner_id: string
-          p_day: string
-          p_kind: string
-          p_minutes: number
+                  ]
+                },"notes": {
+                  Row: {
+                    "audio_path": string | null,"body": string | null,"corner_id": string,"created_at": string,"delete_token_hash": string | null,"duration_ms": number | null,"heard_at": string | null,"id": string,"kind": string,"sender_name": string,"session_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "audio_path"?: string | null,"body"?: string | null,"corner_id": string,"created_at"?: string,"delete_token_hash"?: string | null,"duration_ms"?: number | null,"heard_at"?: string | null,"id"?: string,"kind"?: string,"sender_name": string,"session_id"?: string | null
+                  }
+                  Update: {
+                    "audio_path"?: string | null,"body"?: string | null,"corner_id"?: string,"created_at"?: string,"delete_token_hash"?: string | null,"duration_ms"?: number | null,"heard_at"?: string | null,"id"?: string,"kind"?: string,"sender_name"?: string,"session_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notes_corner_id_fkey"
+      columns: ["corner_id"]
+isOneToOne: false
+      referencedRelation: "corners"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notes_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: false
+      referencedRelation: "sessions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"push_subscriptions": {
+                  Row: {
+                    "auth": string,"created_at": string,"endpoint": string,"id": string,"last_nudged_on": string | null,"nudge_hour": number,"owner_id": string,"p256dh": string,"time_zone": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auth": string,"created_at"?: string,"endpoint": string,"id"?: string,"last_nudged_on"?: string | null,"nudge_hour"?: number,"owner_id"?: string,"p256dh": string,"time_zone": string
+                  }
+                  Update: {
+                    "auth"?: string,"created_at"?: string,"endpoint"?: string,"id"?: string,"last_nudged_on"?: string | null,"nudge_hour"?: number,"owner_id"?: string,"p256dh"?: string,"time_zone"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"sessions": {
+                  Row: {
+                    "corner_id": string,"day": string,"id": string,"kind": string,"minutes": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "corner_id": string,"day": string,"id"?: string,"kind": string,"minutes": number
+                  }
+                  Update: {
+                    "corner_id"?: string,"day"?: string,"id"?: string,"kind"?: string,"minutes"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sessions_corner_id_fkey"
+      columns: ["corner_id"]
+isOneToOne: false
+      referencedRelation: "corners"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "add_note_contact":
+{ Args: { "p_contact": string,"p_note_id": string }; Returns: undefined
+                           },
+"assert_corner_owner":
+{ Args: { "p_corner_id": string }; Returns: undefined
+                           },
+"audio_purged":
+{ Args: { "p_paths": (string)[] }; Returns: undefined
+                           },
+"audio_to_purge":
+{ Args: { "p_limit"?: number }; Returns: {
+              "path": string
+            }[]
+                           },
+"call_nopa_cron":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"can_upload_audio":
+{ Args: { "p_name": string }; Returns: boolean
+                           },
+"claim_corner":
+{ Args: { "p_owner_token": string }; Returns: string
+                           },
+"corner_streak":
+{ Args: { "p_corner_id": string,"p_today"?: string }; Returns: {
+              "streak_weeks": number,"this_week_kept": boolean
+            }[]
+                           },
+"delete_corner":
+{ Args: { "p_corner_id": string }; Returns: undefined
+                           },
+"delete_idle_anonymous_users":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"get_corner_by_token":
+{ Args: { "p_token": string }; Returns: {
+              "athlete_name": string,"finish_date": string,"name": string,"streak_weeks": number,"this_week_kept": boolean
+            }[]
+                           },
+"get_plan_by_token":
+{ Args: { "p_token": string }; Returns: {
+              "day": string,"id": string,"kind": string,"messages": number,"minutes": number
+            }[]
+                           },
+"log_event":
+{ Args: { "p_corner_id": string,"p_kind": string }; Returns: undefined
+                           },
+"log_link_opened":
+{ Args: { "p_token": string }; Returns: undefined
+                           },
+"mark_note_heard":
+{ Args: { "p_heard_at"?: string,"p_note_id": string }; Returns: string
+                           },
+"my_corner_streaks":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "corner_id": string,"streak_weeks": number,"this_week_kept": boolean
+            }[]
+                           },
+"my_sent_messages":
+{ Args: { "p_delete_tokens": (string)[] }; Returns: {
+              "created_at": string,"delete_token": string,"opened_at": string
+            }[]
+                           },
+"new_share_token":
+{ Args: { "p_corner_id": string }; Returns: string
+                           },
+"nudge_sent":
+{ Args: { "p_local_day": string,"p_subscription_id": string }; Returns: undefined
+                           },
+"nudges_due":
+{ Args: { "p_now"?: string }; Returns: {
+              "auth": string,"endpoint": string,"goal": string,"kind": string,"local_day": string,"p256dh": string,"subscription_id": string,"waiting": number
+            }[]
+                           },
+"push_subscription_gone":
+{ Args: { "p_subscription_id": string }; Returns: undefined
+                           },
+"remove_my_message":
+{ Args: { "p_delete_token": string }; Returns: boolean
+                           },
+"remove_note":
+{ Args: { "p_note_id": string }; Returns: undefined
+                           },
+"remove_session":
+{ Args: { "p_session_id": string }; Returns: undefined
+                           },
+"save_push_subscription":
+{ Args: { "p_auth": string,"p_endpoint": string,"p_p256dh": string,"p_time_zone": string }; Returns: undefined
+                           },
+"set_session":
+{ Args: { "p_corner_id": string,"p_day": string,"p_kind": string,"p_minutes": number }; Returns: string
+                           },
+"set_usual_week":
+{ Args: { "p_corner_id": string,"p_from": string,"p_week": Json }; Returns: number
+                           },
+"submit_message":
+{ Args: { "p_audio_path"?: string,"p_body"?: string,"p_duration_ms"?: number,"p_sender_name": string,"p_session_id"?: string,"p_token": string }; Returns: {
+              "delete_token": string,"id": string
+            }[]
+                           },
+"submit_note":
+{ Args: { "p_audio_path": string,"p_duration_ms": number,"p_sender_name": string,"p_session_id"?: string,"p_token": string }; Returns: string
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
         }
-        Returns: string
-      }
-      set_usual_week: {
-        Args: { p_corner_id: string; p_from: string; p_week: Json }
-        Returns: number
-      }
-      submit_note: {
-        Args: {
-          p_audio_path: string
-          p_duration_ms: number
-          p_sender_name: string
-          p_session_id?: string
-          p_token: string
-        }
-        Returns: string
-      }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
-  }
 }
 
-type DefaultSchema = Database["public"]
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
 
-export type Tables<T extends keyof DefaultSchema["Tables"]> = DefaultSchema["Tables"][T]["Row"]
-export type TablesInsert<T extends keyof DefaultSchema["Tables"]> = DefaultSchema["Tables"][T]["Insert"]
-export type TablesUpdate<T extends keyof DefaultSchema["Tables"]> = DefaultSchema["Tables"][T]["Update"]
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "graphql_public": {
+          Enums: {
+            
+          }
+        },"public": {
+          Enums: {
+            
+          }
+        }
+} as const

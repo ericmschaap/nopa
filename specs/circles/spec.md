@@ -37,6 +37,28 @@ account kept on the device), with no login screen.
   WHEN they close and reopen the app
   THEN they are the same athlete and see the same circles.
 
+### R5 — The athlete can delete a goal (added in 012)
+The system SHALL let the athlete delete a goal: the circle, its plan and every message go at
+once, and their audio is removed from storage within 15 minutes.
+
+- GIVEN a goal with messages
+  WHEN the athlete deletes it
+  THEN nothing of it is left in the database and the link stops working.
+
+### R6 — The athlete can remove any message (added in 012)
+The system SHALL let the athlete remove any message in their circle.
+
+### R7 — "Your own link" (added in 012)
+The system SHALL give the athlete a private link that opens the goal in another browser or on
+another phone (there is no account). It SHALL be readable only by the owner.
+
+- GIVEN Sam cleared their browser
+  WHEN they open their own link
+  THEN their goal opens there, and the old browser no longer has it.
+
+### R8 — Nothing kept that no one owns (added in 012)
+Anonymous accounts that own no goal SHALL be deleted after 30 days without a visit.
+
 ### R3 — One circle per goal, private to its owner
 The system SHALL let an athlete hold several circles, one per goal, and SHALL show a circle's
 notes only to the athlete who owns it.
