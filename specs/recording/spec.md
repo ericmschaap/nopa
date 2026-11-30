@@ -40,19 +40,13 @@ without any account.
   WHEN they tap send
   THEN nothing is sent and they are asked for their first name.
 
-### R3 — Optional contact after sending
-The system SHALL offer, after the note is sent, an optional field for an email or phone
-number, and SHALL store it with the note for a later "they listened" notification. The
-system SHALL NOT send any notification yet. A contact can be attached only with the note's
-id (known only to its sender) and only within one hour of sending.
+### R3 — No contact is collected (changed in 012)
+The system SHALL NOT ask a sender for an email or phone number until a way to notify them
+exists (#15). Instead the sender sees on the link itself when their message was opened (R9).
 
-- GIVEN a supporter who has just sent a note
-  WHEN they enter "anna@example.com" and save
-  THEN the contact is stored against that note and they see a confirmation.
-
-- GIVEN a supporter who has just sent a note
-  WHEN they skip the contact field
-  THEN the note stays stored with no contact, and nothing more is asked.
+- GIVEN a sender who has just sent a message
+  WHEN the thank-you screen shows
+  THEN no contact is asked for.
 
 ### R4 — Contacts stay private
 The system SHALL NOT expose a supporter's contact to the athlete or to other supporters.
@@ -74,6 +68,44 @@ plan yet, a message can still be left.
 - GIVEN a supporter who chooses "Or any time"
   WHEN they send a message
   THEN it is attached to no session.
+
+### R7 — Written or spoken (added in 012)
+The system SHALL let a sender write a message (up to 1,000 characters) or record one. Writing
+SHALL be the default; recording SHALL be one tap away and equally prominent.
+
+- GIVEN a sender on a laptop
+  WHEN they open the message screen
+  THEN a text box is ready, with "Say it" beside "Write".
+
+- GIVEN a sender with nothing written
+  WHEN they tap Send
+  THEN nothing is sent and they are asked to write a few words first.
+
+### R8 — Limits against a leaked link (added in 012)
+The system SHALL accept uploads only into the folder of a real share link
+(`inbox/<share token>/`), at most 20 an hour per link, and at most 30 messages an hour per
+circle. Uploads never attached to a message SHALL be removed after a day.
+
+- GIVEN a link forwarded far beyond the circle
+  WHEN a 31st message arrives within an hour
+  THEN it is refused with a plain "try again a little later".
+
+### R9 — The sender sees when it was opened (added in 012)
+The system SHALL give the sender's browser a private token for each message it sends, and
+SHALL show on the same link, for messages sent from that browser, whether each was opened.
+The token SHALL be stored on the server only as a hash.
+
+- GIVEN Anna sent a message from her phone and Sam has read it
+  WHEN Anna opens the link again on that phone
+  THEN "What you sent" lists it as opened.
+
+### R10 — A sender can remove their message (added in 012)
+The system SHALL let the sender remove a message they sent, from the browser they sent it
+from, at any time; its audio SHALL be removed from storage within 15 minutes.
+
+- GIVEN Anna sent a message by mistake
+  WHEN she taps "remove my message"
+  THEN it is gone from the athlete's app and the audio is queued for removal.
 
 ### R5 — Playable on every phone
 The system SHALL store notes in a format both iOS and Android can play natively.

@@ -1,0 +1,92 @@
+import { useEffect, useRef, useState } from 'react';
+import { Text, View } from 'react-native';
+import type { NoteRow } from '../lib/api';
+import { playClip, type Clip } from '../lib/clip';
+import { Body, Button, Oops } from './kit';
+import { fonts, useTheme } from './theme';
+
+const mmss = (ms: number) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+/**
+ * Messages as cards. A written one opens on tap, a voice one plays on tap. Opening either
+ * counts as opened (for the sender and for the streak).
+ */
+export function Messages(props: {
+  notes: NoteRow[];
+  onOpened: (note: NoteRow) => void;
+  onRemove: (note: NoteRow) => Promise<void>;
+}) {
+  const t = useTheme();
+  const [read, setRead] = useState<Set<string>>(new Set());
+  const [playing, setPlaying] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const clip = useRef<Clip | null>(null);
+  const queue = useRef<NoteRow[]>([]);
+
+  useEffect(() => () => clip.current?.stop(), []);
+
+  async function play(n: NoteRow, rest: NoteRow[] = []) {
+    clip.current?.stop();
+    queue.current = rest;
+    setError(null);
+    setPlaying(n.id);
+    try {
+      const c = await playClip(n.audio_path!, n.duration_ms ?? 60_000);
+      clip.current = c;
+      if (!n.heard_at) props.onOpened(n);
+      const result = await c.done;
+      if (clip.current === c) clip.current = null;
+      const next = queue.current.shift();
+      if (result === 'finished' && next) return play(next, queue.current);
+      if (result === 'failed') setError("That message didn't play. Check your connection and try again.");
+    } catch {
+      setError("That message didn't play. Check your connection and try again.");
+    }
+    setPlaying((p) => (p === n.id ? null : p));
+  }
+  function stop() { queue.current = []; clip.current?.stop(); setPlaying(null); }
+  function open(n: NoteRow) {
+    setRead((r) => new Set(r).add(n.id));
+    if (!n.heard_at) props.onOpened(n);
+  }
+
+  const voices = props.notes.filter((n) => n.kind === 'voice');
+  return (
+    <View style={{ gap: 0 }}>
+      {voices.length > 1 ? (
+        <Button label={playing ? 'Stop' : `Play all ${voices.length} voice messages`} onPress={() => (playing ? stop() : play(voices[0], voices.slice(1)))}
+          style={{ marginBottom: 14 }} />
+      ) : null}
+      {props.notes.map((n) => {
+        const shown = n.kind === 'text' && (read.has(n.id) || !!n.heard_at);
+        return (
+          <View key={n.id} testID={`card-${n.id}`} style={{ borderTopWidth: 1, borderTopColor: t.rule, paddingVertical: 16, gap: 8 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <Text style={{ fontFamily: fonts.serif, fontSize: 26, lineHeight: 30, color: t.ink }}>{n.sender_name}</Text>
+              <Text style={{ fontFamily: fonts.sans, fontSize: 14, color: n.heard_at ? t.pencil : t.sage }}>
+                {n.kind === 'voice' ? `voice · ${mmss(n.duration_ms ?? 0)}` : 'written'}{n.heard_at ? '' : ' · new'}
+              </Text>
+            </View>
+            {n.kind === 'text' ? (
+              shown ? <Body testID={`body-${n.id}`}>{n.body}</Body> : <Button label="Read" kind="main" onPress={() => open(n)} />
+            ) : (
+              <Button label={playing === n.id ? 'Stop' : n.heard_at ? 'Play again' : 'Play'} kind={n.heard_at ? 'plain' : 'main'}
+                onPress={() => (playing === n.id ? stop() : play(n))} />
+            )}
+            {confirm === n.id ? (
+              <View style={{ flexDirection: 'row', gap: 16, justifyContent: 'center', alignItems: 'center' }}>
+                <Body soft>Remove it for good?</Body>
+                <Button label="remove" kind="text" onPress={() => { setConfirm(null); void props.onRemove(n).catch(() => setError("That couldn't be removed. Try again.")); }} />
+                <Button label="keep" kind="text" onPress={() => setConfirm(null)} />
+              </View>
+            ) : (
+              <Button label="remove this message" kind="text" onPress={() => setConfirm(n.id)} style={{ minHeight: 32 }} />
+            )}
+          </View>
+        );
+      })}
+      {error ? <Oops>{error}</Oops> : null}
+    </View>
+  );
+}

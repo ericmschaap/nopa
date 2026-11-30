@@ -4,7 +4,9 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { signedAudioUrls, type NoteRow } from './api';
 import type { SessionNote } from './session';
 
-export async function downloadNotes(notes: NoteRow[]): Promise<SessionNote[]> {
+export async function downloadNotes(all: NoteRow[]): Promise<SessionNote[]> {
+  // In-session playback (phase 2) plays voice messages only.
+  const notes = all.filter((n): n is NoteRow & { audio_path: string; duration_ms: number } => n.kind === 'voice' && !!n.audio_path && n.duration_ms !== null);
   if (notes.length === 0) return [];
   const urls = await signedAudioUrls(notes.map((n) => n.audio_path));
 

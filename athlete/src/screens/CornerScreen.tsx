@@ -1,29 +1,40 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Share, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { getCornerStreak, listNotes, listSessions, removeSession, setSession, type NoteRow } from '../lib/api';
+import {
+  deleteCorner, getCornerStreak, listNotes, listSessions, newShareToken, removeNote, removeSession, setSession, type NoteRow,
+} from '../lib/api';
 import { config } from '../lib/config';
-import { daysUntil, formatDate, shareLink, type Corner } from '../lib/corner';
+import { daysUntil, formatDate, ownLink, shareLink, type Corner } from '../lib/corner';
 import { heardOutbox } from '../lib/heard';
 import {
-  dayLabel, dotsByDay, howLong, isoDay, KINDS, KIND_TITLE, nameList, notesForSession, USUAL_MINUTES, waitingLine,
+  closedFor, dayLabel, dotsByDay, howLong, isoDay, KINDS, KIND_TITLE, openedOn, openNow, USUAL_MINUTES, waitingLine,
   type Kind, type PlanSession,
 } from '../lib/plan';
+import { nudgeState, turnNudgeOff, turnNudgeOn, type NudgeState } from '../lib/push';
 import type { Streak } from '../lib/streak';
 import { Calendar, type CalendarDay } from '../ui/Calendar';
 import { Body, Button, Moment, Oops, Rule, Title } from '../ui/kit';
+import { Messages } from '../ui/Messages';
 import { Together } from '../ui/Together';
 import { fonts, useTheme } from '../ui/theme';
 
 const FULL_DAY = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+
+/** This app's own address, for "your own link". */
+function appUrl(): string {
+  if (config.appUrl) return config.appUrl;
+  if (Platform.OS === 'web' && typeof window !== 'undefined') return `${window.location.origin}${window.location.pathname}`;
+  return '';
+}
 
 export function CornerScreen(props: {
   corner: Corner;
   /** Show a way back to the list (there is more than one goal). */
   onBack: (() => void) | null;
   onWeek: () => void;
-  /** Download the messages and begin. Rejects if the audio could not be fetched. */
-  onStart: (session: PlanSession, notes: NoteRow[], minutes: number) => Promise<void>;
+  onChanged: (corner: Corner) => void;
+  onDeleted: () => void;
 }) {
   const t = useTheme();
   const { corner } = props;
@@ -34,11 +45,13 @@ export function CornerScreen(props: {
   const [sessions, setSessions] = useState<PlanSession[] | null>(null);
   const [notes, setNotes] = useState<NoteRow[]>([]);
   const [streak, setStreak] = useState<Streak | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string>(today);
   const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [nudge, setNudge] = useState<NudgeState>('unsupported');
+  const [ask, setAsk] = useState<'delete' | 'new-link' | null>(null);
 
   const refresh = useCallback(async () => {
     setLoadError(false);
@@ -46,7 +59,7 @@ export function CornerScreen(props: {
       await heardOutbox.flush();
       const pending = await heardOutbox.pendingIds();
       const [plan, list, shared] = await Promise.all([listSessions(corner.id), listNotes(corner.id), getCornerStreak(corner.id)]);
-      // Heard on this phone but not yet on the server: already treated as heard.
+      // Opened on this phone but not yet on the server: already treated as opened.
       setNotes(list.map((n) => (n.heard_at === null && pending.includes(n.id) ? { ...n, heard_at: new Date().toISOString() } : n)));
       setSessions(plan);
       setStreak(shared);
@@ -55,6 +68,7 @@ export function CornerScreen(props: {
     }
   }, [corner.id]);
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { nudgeState().then(setNudge).catch(() => setNudge('unsupported')); }, []);
 
   if (loadError) {
     return (
@@ -67,9 +81,10 @@ export function CornerScreen(props: {
   }
   if (sessions === null || streak === null) return <ActivityIndicator accessibilityLabel="Loading" color={t.sage} style={{ marginTop: 80 }} />;
 
-  const upcoming = sessions.filter((s) => s.day >= today);
-  const picked = selected ?? upcoming[0]?.day ?? today;
-  const session = sessions.find((s) => s.day === picked) ?? null;
+  const todaySession = sessions.find((s) => s.day === today) ?? null;
+  const waitingNow = openNow(sessions, notes, today);
+  const openedToday = openedOn(notes, today);
+  const session = sessions.find((s) => s.day === selected) ?? null;
   const dots = dotsByDay(sessions, notes, today);
   const calendar: Record<string, CalendarDay> = {};
   for (const s of sessions) calendar[s.day] = { planned: true, label: '' };
@@ -79,27 +94,43 @@ export function CornerScreen(props: {
     calendar[day].dots = d;
     calendar[day].label = `${FULL_DAY(day)}${s ? `, ${KIND_TITLE[s.kind]}` : ''}${d?.waiting ? `, ${d.waiting} waiting` : s && day >= today ? ', no one yet' : ''}`;
   }
-  const heardThatDay = notes.filter((n) => n.heard_at && isoDay(new Date(n.heard_at)) === picked).map((n) => n.sender_name);
-  const toPlay = session && session.day >= today ? notesForSession(session, sessions, notes) : [];
 
+  function opened(n: NoteRow) {
+    const at = new Date();
+    setNotes((all) => all.map((x) => (x.id === n.id ? { ...x, heard_at: at.toISOString() } : x)));
+    // Saved on the phone first, then sent; a mark made with no signal goes out later.
+    void heardOutbox.add(n.id, at).then(() => heardOutbox.flush());
+  }
+  async function remove(n: NoteRow) {
+    await removeNote(n.id);
+    setNotes((all) => all.filter((x) => x.id !== n.id));
+  }
   async function act(work: () => Promise<void>, message: string) {
     setError(null);
     setBusy(true);
     try { await work(); } catch { setError(message); } finally { setBusy(false); }
   }
-  const add = (kind: Kind) => act(async () => { await setSession(corner.id, picked, kind, USUAL_MINUTES[kind]); await refresh(); }, "That couldn't be saved. Check your connection and try again.");
-  const takeOff = () => act(async () => { await removeSession(session!.id); await refresh(); }, "That couldn't be saved. Check your connection and try again.");
-  const start = (minutes: number) => act(() => props.onStart(session!, toPlay, minutes), "Your messages couldn't be fetched. Check your connection and try again.");
+  const saveError = "That couldn't be saved. Check your connection and try again.";
+  const add = (kind: Kind) => act(async () => { await setSession(corner.id, selected, kind, USUAL_MINUTES[kind]); await refresh(); }, saveError);
+  const takeOff = () => act(async () => { await removeSession(session!.id); await refresh(); }, saveError);
 
-  async function copy() {
-    await Clipboard.setStringAsync(link);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+  async function copy(what: string, value: string) {
+    await Clipboard.setStringAsync(value);
+    setCopied(what);
+    setTimeout(() => setCopied(null), 2500);
   }
   async function share() {
-    if (Platform.OS === 'web') return copy();
-    await Share.share({ message: `I'm working towards ${corner.name}. Pick one of my training days and leave me a short voice message. I'll hear it while I'm out there: ${link}` });
+    if (Platform.OS === 'web') return copy('share', link);
+    await Share.share({ message: `I'm working towards ${corner.name}. Pick one of my training days and leave me a few words or a voice message. I'll open it that morning: ${link}` });
   }
+  const toggleNudge = () => act(async () => setNudge(await (nudge === 'on' ? turnNudgeOff() : turnNudgeOn())), "The morning message couldn't be set up. Try again.");
+
+  // ----- today -----
+  const todayTitle = todaySession ? `Today, ${KIND_TITLE[todaySession.kind]}` : 'Today';
+  const todayLine = waitingNow.length > 0
+    ? waitingLine(waitingNow.length)
+    : openedToday.length > 0 ? 'You have opened everything that came in. Here it is again.'
+      : todaySession ? 'Nothing yet today. Messages people leave for today show up here.' : 'A rest day. Nothing new is waiting.';
 
   return (
     <View style={{ gap: 28 }}>
@@ -109,39 +140,104 @@ export function CornerScreen(props: {
         <Body soft>{formatDate(corner.finish_date)}{days > 0 ? ` · ${days} ${days === 1 ? 'day' : 'days'} to go` : days === 0 ? ' · today' : ''}</Body>
       </View>
 
-      <Together streak={streak} />
-
-      <Calendar today={today} selected={picked} days={calendar} onPick={(day) => { setError(null); setSelected(day); }} />
-
-      <Rule />
-      <View testID="day-detail" style={{ gap: 12, marginTop: -10 }}>
-        <Moment>{dayLabel(picked, today)}{session ? `, ${KIND_TITLE[session.kind]}` : ''}</Moment>
-        {session && session.day >= today ? (
-          <>
-            <Body soft testID="waiting">{howLong(session.minutes)}. {waitingLine(toPlay.length)}</Body>
-            {toPlay.length > 0 ? <Button label={busy ? 'Getting your messages…' : 'Start'} kind="main" disabled={busy} onPress={() => start(session.minutes)} /> : null}
-            {toPlay.length > 0 && __DEV__ ? <Button label="start as a 2-minute test" kind="text" disabled={busy} onPress={() => start(2)} /> : null}
-            <Button label="take this day off" kind="text" disabled={busy} onPress={takeOff} />
-          </>
-        ) : null}
-        {heardThatDay.length > 0 ? <Body soft testID="heard">{nameList(heardThatDay)} {heardThatDay.length === 1 ? 'was' : 'were'} with you.</Body> : null}
-        {!session && picked >= today ? (
-          <>
-            <Body soft>Nothing planned. Add a session?</Body>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {KINDS.map((k) => <Button key={k} label={KIND_TITLE[k]} disabled={busy} onPress={() => add(k)} style={{ flex: 1, paddingHorizontal: 4, minHeight: 46 }} />)}
-            </View>
-          </>
-        ) : null}
-        {!session && picked < today && heardThatDay.length === 0 ? <Body soft>A day gone by.</Body> : null}
-        {error ? <Oops>{error}</Oops> : null}
+      <View testID="today" style={{ gap: 12 }}>
+        <Moment>{todayTitle}</Moment>
+        <Body soft testID="waiting">{todayLine}</Body>
+        <Messages notes={[...waitingNow, ...openedToday]} onOpened={opened} onRemove={remove} />
       </View>
 
+      <Together streak={streak} />
+
+      <Calendar today={today} selected={selected} days={calendar} lastDay={corner.finish_date} onPick={(day) => { setError(null); setSelected(day); }} />
+
+      {selected !== today ? (
+        <>
+          <Rule />
+          <View testID="day-detail" style={{ gap: 12, marginTop: -10 }}>
+            <Moment>{dayLabel(selected, today)}{session ? `, ${KIND_TITLE[session.kind]}` : ''}</Moment>
+            {session && selected > today ? (
+              <>
+                <Body soft>{howLong(session.minutes)}. {closedFor(sessions, notes, selected) === 0
+                  ? 'No one has left a message for this day yet.'
+                  : `${waitingLine(closedFor(sessions, notes, selected))} It opens that morning.`}</Body>
+                <Button label="take this day off" kind="text" disabled={busy} onPress={takeOff} />
+              </>
+            ) : null}
+            {selected < today ? (
+              openedOn(notes, selected).length > 0
+                ? <Messages notes={openedOn(notes, selected)} onOpened={opened} onRemove={remove} />
+                : <Body soft>A day gone by.</Body>
+            ) : null}
+            {!session && selected > today ? (
+              <>
+                <Body soft>Nothing planned. Add a session?</Body>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {KINDS.map((k) => <Button key={k} label={KIND_TITLE[k]} disabled={busy} onPress={() => add(k)} style={{ flex: 1, paddingHorizontal: 4, minHeight: 46 }} />)}
+                </View>
+              </>
+            ) : null}
+            <Button label="back to today" kind="text" onPress={() => setSelected(today)} />
+          </View>
+        </>
+      ) : null}
+      {error ? <Oops>{error}</Oops> : null}
+
+      <Rule />
       <View style={{ gap: 10 }}>
-        <Button label={copied ? 'Link copied' : 'Send your link'} onPress={share} />
+        <Moment>Your circle</Moment>
+        <Body soft>Send this link to the people close to you, in your group chat or one by one. They pick a training day and leave a few words or a voice message. No app, no account.</Body>
+        <Button label={copied === 'share' ? 'Link copied' : 'Send your link'} kind="main" onPress={share} />
         <Text testID="share-link" selectable style={{ fontFamily: fonts.sans, fontSize: 14, color: t.pencil, textAlign: 'center' }}>{link}</Text>
+        {ask === 'new-link' ? (
+          <View style={{ gap: 6 }}>
+            <Body soft>The old link stops working at once. Only people you send the new one to can leave messages.</Body>
+            <Button label="Make a new link" disabled={busy} onPress={() => act(async () => {
+              const token = await newShareToken(corner.id);
+              setAsk(null);
+              props.onChanged({ ...corner, share_token: token });
+            }, saveError)} />
+            <Button label="never mind" kind="text" onPress={() => setAsk(null)} />
+          </View>
+        ) : <Button label="link shared too widely? make a new one" kind="text" onPress={() => setAsk('new-link')} />}
+      </View>
+
+      <Rule />
+      <View style={{ gap: 10 }}>
+        <Moment>Morning message</Moment>
+        {nudge === 'needs-home-screen' ? (
+          <Body soft>On an iPhone, add Nopa to your home screen first (Share, then Add to Home Screen) and open it from there. Then you can get a message on the morning of a training day when something is waiting.</Body>
+        ) : nudge === 'unsupported' ? (
+          <Body soft>This browser can't show a morning message. Open your goal in Chrome, Edge, Firefox or Safari to turn it on.</Body>
+        ) : nudge === 'blocked' ? (
+          <Body soft>Notifications are blocked for Nopa in this browser's settings. Allow them there to get a message on training-day mornings.</Body>
+        ) : (
+          <>
+            <Body soft>{nudge === 'on'
+              ? 'On. On the morning of a training day with messages waiting, you get one line, around 7.'
+              : 'Get one line on the morning of a training day when messages are waiting, around 7.'}</Body>
+            <Button testID="nudge" label={nudge === 'on' ? 'Turn it off' : 'Turn it on'} disabled={busy} onPress={toggleNudge} />
+          </>
+        )}
+      </View>
+
+      <Rule />
+      <View style={{ gap: 10 }}>
+        <Moment>Your own link</Moment>
+        <Body soft>There is no account. This private link opens your goal on another phone or computer, or after you clear your browser. Keep it somewhere safe, and don't share it.</Body>
+        <Button label={copied === 'own' ? 'Copied' : 'Copy your own link'} onPress={() => copy('own', ownLink(appUrl(), corner.owner_token))} />
+      </View>
+
+      <Rule />
+      <View style={{ gap: 4 }}>
         <Button label="set your usual week" kind="text" onPress={props.onWeek} />
         <Button label="look for new messages" kind="text" onPress={refresh} />
+        {ask === 'delete' ? (
+          <View style={{ gap: 6, marginTop: 6 }}>
+            <Body soft>This deletes {corner.name}, its calendar and every message in it, for good. Your link stops working.</Body>
+            <Button label="Delete this goal" danger kind="main" disabled={busy} onPress={() => act(async () => { await deleteCorner(corner.id); props.onDeleted(); }, saveError)} />
+            <Button label="keep it" kind="text" onPress={() => setAsk(null)} />
+          </View>
+        ) : <Button label="delete this goal" kind="text" onPress={() => setAsk('delete')} />}
       </View>
     </View>
   );

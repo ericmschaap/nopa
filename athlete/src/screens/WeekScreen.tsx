@@ -46,7 +46,7 @@ export function WeekScreen(props: { corner: Corner; canCancel: boolean; onDone: 
       {props.canCancel ? <Button label="back" kind="text" onPress={props.onDone} style={{ alignSelf: 'flex-start' }} /> : null}
       <View style={{ gap: 10 }}>
         <Title>Your usual week</Title>
-        <Body soft>Which days do you train, and what kind of day is it? Tap to change. It fills your calendar, and you can still change any single day later.</Body>
+        <Body soft>Here is a starting point, not a plan we know about you. Tap a day to change it: rest, an easy one, a hard one or a long one. It fills your calendar up to your goal, and you can change any single day later.</Body>
       </View>
       <View style={{ borderTopWidth: 1, borderTopColor: t.rule }}>
         {week.map((d, i) => (

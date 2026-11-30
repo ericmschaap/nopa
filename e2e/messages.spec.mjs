@@ -1,0 +1,112 @@
+// Phase 1 (change 012): the athlete opens messages on request, as cards. Written ones open on
+// tap, voice ones play on tap; opening marks them opened for the sender and the streak.
+import { expect, test } from '@playwright/test';
+import { admin, getNote, sendText, sendVoice } from './helpers.mjs';
+import { athleteWithCorner, refresh } from './ui.mjs';
+
+test.beforeEach(async ({ page }) => {
+  page.on('pageerror', (e) => { throw e; });
+});
+
+test('the full loop: a friend writes for today; the athlete reads it and the friend sees it was opened', async ({ page, context }) => {
+  const { link, corner } = await athleteWithCorner(page, { plan: [[0, 'long', 75], [3, 'easy', 30]] });
+  await expect(page.getByTestId('today')).toContainText('Today, a long one');
+
+  const friend = await context.newPage();
+  await friend.goto(link);
+  await friend.locator('[data-day]').first().waitFor();
+  await friend.locator('[data-day].today').click();
+  await friend.locator('#p-go').click();
+  await friend.getByLabel('Your message').fill('Enjoy the long one, see you at the finish.');
+  await friend.getByLabel('Your first name').fill('Anna');
+  await friend.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(friend.getByRole('heading', { name: 'Thank you' })).toBeVisible();
+
+  await refresh(page);
+  await expect(page.getByTestId('waiting')).toHaveText('One message is waiting for you.');
+  await expect(page.getByText('Enjoy the long one')).toHaveCount(0); // closed until tapped
+  await page.getByRole('button', { name: 'Read' }).click();
+  await expect(page.getByText('Enjoy the long one, see you at the finish.')).toBeVisible();
+  const [note] = (await admin(`/rest/v1/notes?corner_id=eq.${corner.id}`)).json;
+  await expect.poll(async () => (await getNote(note.id)).heard_at).not.toBeNull();
+
+  await friend.getByRole('button', { name: 'Back to the calendar', exact: true }).click();
+  await friend.reload();
+  await expect(friend.locator('#p-mine')).toContainText('opened');
+  await expect(friend.locator('#p-mine')).not.toContainText('not opened');
+  // The streak counts the week: the athlete opened something.
+  await refresh(page);
+  await expect(page.getByTestId('together-head')).toHaveText('One week side by side');
+});
+
+test('a voice message plays on tap and counts as opened; "Play all" plays them in a row', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__plays = 0;
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { window.__plays++; return play.apply(this, arguments); };
+  });
+  const { corner } = await athleteWithCorner(page, { plan: [[0, 'hard', 45]] });
+  const a = await sendVoice(corner, 'Anna');
+  await sendVoice(corner, 'Ben');
+  await refresh(page);
+  await expect(page.getByTestId('waiting')).toHaveText('2 messages are waiting for you.');
+  await page.getByTestId(`card-${a.id}`).getByRole('button', { name: 'Play' }).click();
+  await expect.poll(() => page.evaluate(() => window.__plays)).toBeGreaterThan(0);
+  await expect.poll(async () => (await getNote(a.id)).heard_at).not.toBeNull();
+  await expect(page.getByRole('button', { name: 'Play all 2 voice messages' })).toBeVisible();
+});
+
+test('messages for a later day stay closed until that day; "any time" ones open today', async ({ page }) => {
+  const { corner, sessions } = await athleteWithCorner(page, { plan: [[2, 'long', 90]] });
+  await sendText(corner, 'Anna', 'For Saturday', { sessionId: sessions[0].id });
+  await sendText(corner, 'Ben', 'Whenever you like');
+  await refresh(page);
+  await expect(page.getByTestId('waiting')).toHaveText('One message is waiting for you.');
+  await expect(page.getByTestId(/^card-/)).toHaveCount(1);
+  await page.getByTestId(`day-${sessions[0].day}`).click();
+  await expect(page.getByTestId('day-detail')).toContainText('One message is waiting for you. It opens that morning.');
+  await expect(page.getByText('For Saturday')).toHaveCount(0);
+});
+
+test('the athlete removes a message from the circle', async ({ page }) => {
+  const { corner } = await athleteWithCorner(page, { plan: [[0, 'easy', 30]] });
+  const sent = await sendText(corner, 'Someone', 'Not nice');
+  await refresh(page);
+  await page.getByRole('button', { name: 'remove this message' }).click();
+  await page.getByRole('button', { name: 'remove', exact: true }).click();
+  await expect(page.getByTestId(/^card-/)).toHaveCount(0);
+  expect(await getNote(sent.id)).toBeUndefined();
+});
+
+test('the athlete makes a new link; the old one stops working', async ({ page, context }) => {
+  const { link } = await athleteWithCorner(page);
+  await page.getByRole('button', { name: 'link shared too widely? make a new one' }).click();
+  await page.getByRole('button', { name: 'Make a new link' }).click();
+  await expect(page.getByTestId('share-link')).not.toHaveText(link);
+  const friend = await context.newPage();
+  await friend.goto(link);
+  await expect(friend.getByText("This link doesn't seem to lead anywhere")).toBeVisible();
+});
+
+test('the athlete deletes a goal with everything in it', async ({ page }) => {
+  const { corner } = await athleteWithCorner(page);
+  await sendText(corner, 'Anna');
+  await page.getByRole('button', { name: 'delete this goal' }).click();
+  await page.getByRole('button', { name: 'Delete this goal' }).click();
+  await expect(page.getByRole('heading', { name: 'Your people, on the days you train' })).toBeVisible();
+  expect((await admin(`/rest/v1/corners?id=eq.${corner.id}`)).json).toEqual([]);
+  expect((await admin(`/rest/v1/notes?corner_id=eq.${corner.id}`)).json).toEqual([]);
+});
+
+test('"your own link" opens the goal in another browser', async ({ page, browser }) => {
+  const { corner } = await athleteWithCorner(page, { name: 'Mont Ventoux' });
+  await page.getByRole('button', { name: 'Copy your own link' }).click();
+  const own = await page.evaluate(() => navigator.clipboard.readText());
+  expect(own).toContain(`?own=${corner.owner_token}`);
+  const other = await browser.newContext();
+  const p2 = await other.newPage();
+  await p2.goto(own);
+  await expect(p2.getByRole('heading', { name: 'Mont Ventoux' })).toBeVisible();
+  expect(new URL(p2.url()).searchParams.get('own')).toBeNull();
+  await other.close();
+});

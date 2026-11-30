@@ -28,10 +28,13 @@ sender streaks, no competition.
 ## Settled product decisions
 
 1. **One circle per goal**, with a finish date (a race, a milestone, any day that matters).
-2. **Voice first.** Messages play directly in the athlete app during a session. There is no
-   email bundle for the athlete to open.
-3. **Spread through the session**, never all at the start. Simple time-spaced delivery is
-   enough for v1.
+2. **Voice first, text welcome** (changed in 012). Messages are opened directly in the athlete
+   app. There is no email bundle for the athlete to open. Senders write by default; recording
+   is one tap away and as prominent as writing on a phone.
+3. **Phase 1: on request** (changed in 012, 30 Nov 2026). The athlete opens the day's
+   messages when they like, the morning of a training day or just before setting off, and gets
+   a morning nudge. **Phase 2: spread through the session**, never all at the start, once the
+   native app proves locked-phone playback.
 4. **Athletes are the hard side.** Every athlete flow is as low-friction as possible: no login
    screen, no reading, tap Start and put the phone away.
 5. **Senders need no account.** They open a share link in a phone browser, record, done.
@@ -45,17 +48,19 @@ sender streaks, no competition.
 
 **Athlete.** Opens the app (no sign-up), gives a first name, a goal and its finish date. Says
 which days they usually train and whether each is an easy one, a hard one or a long one; that
-fills a calendar. Sends the circle's link to their people. Before a session, taps Start, locks
-the phone, trains. Messages for that day play spread through the session, over their own
-music, which ducks under each message.
+fills a calendar up to the goal. Sends the circle's link to their people. On the morning of a
+training day a notification says how many messages are waiting; under "Today" each is a card:
+tap to read, tap to play. They can remove any message, make a new link, keep a private "own
+link" to open the goal elsewhere, and delete the goal.
 
 **Sender.** Opens the link in any browser. Sees the athlete's first name, the goal, the shared
 streak and the calendar, with a dot under each training day per message waiting and a hollow
-dot where nobody is yet. Picks a day to be there for, or "any time", records up to 60 seconds,
-listens back, adds a first name, sends. Optionally leaves a contact.
+dot where nobody is yet. Picks a day to be there for, or "any time", writes a few words or
+records up to 60 seconds, adds a first name, sends. Later, on the same link, sees whether it
+was opened and can remove it. No contact is asked for.
 
-**Together.** The streak counts the weeks in a row in which the circle got at least one
-message heard. Weeks run Monday to Sunday.
+**Together.** The streak counts the weeks in a row in which the athlete opened at least one
+message from the circle. Weeks run Monday to Sunday.
 
 ## Capabilities
 
@@ -68,13 +73,14 @@ message heard. Weeks run Monday to Sunday.
 | session-playback | [`session-playback/spec.md`](session-playback/spec.md) |
 | heard-tracking | [`heard-tracking/spec.md`](heard-tracking/spec.md) |
 | streak | [`streak/spec.md`](streak/spec.md) |
+| messages (phase 1) | [`messages/spec.md`](messages/spec.md) |
 
 ## Agreed details
 
 - Share link: `<sender page URL>/?c=<share_token>`. The token is random and is all a sender needs.
-- A message is at most 60 seconds, stored as mono WAV so every phone plays it without
-  server transcoding.
-- A message not heard on its day moves to the next session.
+- A voice message is at most 60 seconds, stored as mono WAV so every phone plays it without
+  server transcoding. A written one is at most 1,000 characters.
+- A message not opened on its day stays under Today until it is.
 - Senders see how many messages each day has, never from whom.
 - Look: calm and plain. A serif for names and moments, a light sans for the rest, one muted
   green, no boxes, no decoration. Figma is the source of truth for the look.
@@ -89,8 +95,8 @@ the Notion decisions log.
 ## Open product decisions (raised with Eric, not assumed)
 
 - Client stack, decided by locked-phone playback: `changes/010-stack-decision`.
-- Notifications to senders (email, SMS, WhatsApp) and which provider.
-- How a session starts in v1: athlete taps Start, or something smarter.
+- Notifications to senders (email, SMS, WhatsApp) and which provider (#15).
+- How a session starts in phase 2: athlete taps Start, or something smarter.
 
 ## Out of scope until v1 works
 

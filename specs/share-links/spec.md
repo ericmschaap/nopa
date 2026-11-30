@@ -39,6 +39,13 @@ does not match a circle.
   THEN it says it couldn't open the circle just now and offers "Try again", rather than
   calling the link broken.
 
+### R5 — A new link replaces the old one (added in 012)
+The system SHALL let the athlete make a new share link; the old one SHALL stop working at once.
+
+- GIVEN a link that was forwarded too widely
+  WHEN the athlete makes a new one
+  THEN the old link shows "This link doesn't seem to lead anywhere".
+
 ### R4 — The link reveals nothing else
 The system SHALL NOT expose other supporters' notes, names or contacts through the share link.
 

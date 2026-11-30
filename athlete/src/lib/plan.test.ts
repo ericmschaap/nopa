@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addDays, calendarDays, dayLabel, dotsByDay, howLong, monthsShown, notesForSession, sessionPhrase, togetherLines, weekDots,
+  addDays, calendarDays, closedFor, dayLabel, dotsByDay, howLong, monthsShown, notesForSession, openedOn, openNow, sessionPhrase, togetherLines, weekDots,
   type PlanNote, type PlanSession,
 } from './plan.ts';
 
@@ -49,7 +49,7 @@ test('session-playback R2: messages from a skipped or cut-short day come along t
   assert.deepEqual(notesForSession(sessions[2], sessions, notes).map((x) => x.id), ['missed', 'gone-day', 'later']);
 });
 
-test('plan R5: dots show messages waiting per day; carried-over ones sit on the next session', () => {
+test('plan R5: dots show messages waiting per day; what can be opened now sits on today', () => {
   const sessions = [s('tue', addDays(today, -2)), s('thu', today), s('sat', addDays(today, 2)), s('sun', addDays(today, 3))];
   const notes = [
     note('a', 'sat', '2026-11-20T10:00:00Z'), note('b', 'sat', '2026-11-20T11:00:00Z'),
@@ -61,18 +61,37 @@ test('plan R5: dots show messages waiting per day; carried-over ones sit on the 
   assert.deepEqual(dots[addDays(today, 2)], { waiting: 2, heard: 0 });
   assert.equal(dots[addDays(today, 3)], undefined); // a session with no one yet
   assert.deepEqual(dots['2026-11-24'], { waiting: 0, heard: 1 });
+  // On a rest day the open ones still sit on today
+  const rest = dotsByDay([s('sat', addDays(today, 2))], [note('any', null, '2026-11-19T11:00:00Z')], today);
+  assert.deepEqual(rest[today], { waiting: 1, heard: 0 });
+});
+
+test('playback R1 (phase 1): today opens what was left for today or earlier, and any time; later days stay closed', () => {
+  const sessions = [s('tue', addDays(today, -2)), s('thu', today), s('sat', addDays(today, 2))];
+  const notes = [
+    note('later', 'sat', '2026-11-20T10:00:00Z'),
+    note('missed', 'tue', '2026-11-19T10:00:00Z'),
+    note('any', null, '2026-11-21T10:00:00Z'),
+    note('today', 'thu', '2026-11-18T10:00:00Z'),
+    note('gone-day', 'deleted', '2026-11-22T10:00:00Z'),
+    note('opened', 'thu', '2026-11-17T10:00:00Z', new Date(2026, 10, 26, 7, 5).toISOString()),
+  ];
+  assert.deepEqual(openNow(sessions, notes, today).map((n) => n.id), ['today', 'missed', 'any', 'gone-day']);
+  assert.deepEqual(openedOn(notes, today).map((n) => n.id), ['opened']);
+  assert.equal(closedFor(sessions, notes, addDays(today, 2)), 1);
+  assert.equal(closedFor(sessions, notes, addDays(today, 3)), 0);
 });
 
 test('streak R4: weeks side by side, in words, for the athlete', () => {
-  assert.deepEqual(togetherLines(3, false), { head: '3 weeks side by side', sub: 'Someone has been with you every week for 3 weeks. This week is still open.' });
-  assert.deepEqual(togetherLines(3, true), { head: '3 weeks side by side', sub: 'Someone has been with you every week for 3 weeks.' });
-  assert.deepEqual(togetherLines(1, true), { head: 'One week side by side', sub: 'Someone has been with you this week.' });
+  assert.deepEqual(togetherLines(3, false), { head: '3 weeks side by side', sub: 'Every week for 3 weeks you have opened a message from your circle. This week is still open.' });
+  assert.deepEqual(togetherLines(3, true), { head: '3 weeks side by side', sub: 'Every week for 3 weeks you have opened a message from your circle.' });
+  assert.deepEqual(togetherLines(1, true), { head: 'One week side by side', sub: 'This week you opened a message from your circle.' });
   assert.deepEqual(togetherLines(0, false), { head: 'No one yet', sub: 'Send your link to the people close to you.' });
 });
 
 test('streak R4: weeks side by side, in words, for a supporter, naming the athlete', () => {
-  assert.equal(togetherLines(2, false, 'Sam').sub, 'Someone has been there for Sam every week for 2 weeks. This week is still open. Will it be you?');
-  assert.equal(togetherLines(3, true, 'Sam').sub, 'Someone has been there for Sam every week for 3 weeks, this week too.');
+  assert.equal(togetherLines(2, false, 'Sam').sub, 'Every week for 2 weeks, Sam has opened a message from someone in the circle. This week is still open. Will it be you?');
+  assert.equal(togetherLines(3, true, 'Sam').sub, 'Every week for 3 weeks, Sam has opened a message from someone in the circle.');
   assert.deepEqual(togetherLines(0, false, 'Sam'), { head: 'Be the first one there', sub: 'One message from you and Sam is not doing this alone.' });
 });
 
