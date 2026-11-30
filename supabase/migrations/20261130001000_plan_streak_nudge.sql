@@ -195,5 +195,19 @@ end;
 $$;
 revoke all on function public.call_nopa_cron() from public, anon, authenticated;
 
+-- The edge function's own settings, for projects that keep them in Vault rather than as
+-- function secrets. Service role only.
+create function public.nopa_cron_settings()
+returns table (cron_secret text, vapid_public text, vapid_private text)
+language sql stable security definer set search_path = ''
+as $$
+  select
+    (select s.decrypted_secret from vault.decrypted_secrets s where s.name = 'nopa_cron_secret'),
+    (select s.decrypted_secret from vault.decrypted_secrets s where s.name = 'nopa_vapid_public'),
+    (select s.decrypted_secret from vault.decrypted_secrets s where s.name = 'nopa_vapid_private');
+$$;
+revoke all on function public.nopa_cron_settings() from public, anon, authenticated;
+grant execute on function public.nopa_cron_settings() to service_role;
+
 select cron.schedule('nopa-cron', '*/15 * * * *', 'select public.call_nopa_cron()');
 select cron.schedule('nopa-idle-anonymous-users', '17 3 * * *', 'select public.delete_idle_anonymous_users()');
