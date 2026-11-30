@@ -58,10 +58,9 @@ $$;
 revoke all on function public.can_upload_audio(text) from public;
 grant execute on function public.can_upload_audio(text) to anon, authenticated;
 
-drop policy "anyone can upload a note" on storage.objects;
-create policy "a link holder can upload a note" on storage.objects
-  for insert to anon, authenticated
+alter policy "anyone can upload a note" on storage.objects
   with check (bucket_id = 'notes' and public.can_upload_audio(name));
+-- (The policy keeps its old name: renaming needs the storage owner role. It now means "a link holder".)
 
 -- The athlete deletes a goal: the circle, its plan and messages go now, the audio within minutes.
 create function public.delete_corner(p_corner_id uuid)
