@@ -340,6 +340,20 @@ describe('morning nudge', () => {
     assert.deepEqual(await mineDue(8), [], 'once a day');
   });
 
+  test('keys: the public key is readable by anyone, only the server stores a pair, the first pair stays', async () => {
+    assert.equal((await rpc('nopa_save_vapid', { p_public: 'pub', p_private: 'priv' })).ok, false);
+    const a = await newAthlete();
+    assert.equal((await rpc('nopa_save_vapid', { p_public: 'pub', p_private: 'priv' }, { token: a.token })).ok, false);
+    assert.equal((await rpc('nopa_cron_settings', {}, { token: a.token })).ok, false, 'private key stays server-side');
+    const before = (await rpc('vapid_public_key', {})).json;
+    await admin('/rest/v1/rpc/nopa_save_vapid', { method: 'POST', body: { p_public: 'pub-1', p_private: 'priv-1' } });
+    await admin('/rest/v1/rpc/nopa_save_vapid', { method: 'POST', body: { p_public: 'pub-2', p_private: 'priv-2' } });
+    const key = (await rpc('vapid_public_key', {})).json;
+    assert.equal(key, before ?? 'pub-1');
+    const [settings] = (await admin('/rest/v1/rpc/nopa_cron_settings', { method: 'POST', body: {} })).json;
+    assert.equal(settings.vapid_public, key);
+  });
+
   test('R2: no nudge on a rest day', async () => {
     const a = await newAthlete();
     const corner = await seedCorner(a);

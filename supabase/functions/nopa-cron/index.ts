@@ -4,7 +4,8 @@
 // Uses the service role key, which Supabase provides to edge functions. Callers must send the
 // shared secret in x-nopa-cron. The secret and the VAPID keys come from function secrets when
 // set, otherwise from Vault (nopa_cron_secret, nopa_vapid_public, nopa_vapid_private) through
-// the service-role-only nopa_cron_settings().
+// the service-role-only nopa_cron_settings(). Without VAPID keys anywhere, the first run makes
+// a pair and stores it in Vault (nopa_save_vapid).
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 import webpush from 'npm:web-push@3.6.7';
 import { bySubscription, nudgeText, type NudgeRow } from './nudge.ts';
@@ -45,8 +46,16 @@ async function settings(): Promise<Settings> {
 }
 
 async function sendNudges(s: Settings): Promise<number> {
-  const publicKey = s.vapid_public, privateKey = s.vapid_private;
-  if (!publicKey || !privateKey) return 0;
+  let publicKey = s.vapid_public, privateKey = s.vapid_private;
+  if (!publicKey || !privateKey) {
+    // First run: make the key pair here and keep it in Vault. The app reads the public half.
+    const keys = webpush.generateVAPIDKeys();
+    const { error } = await db.rpc('nopa_save_vapid', { p_public: keys.publicKey, p_private: keys.privateKey });
+    if (error) throw error;
+    const stored = await settings();
+    publicKey = stored.vapid_public; privateKey = stored.vapid_private;
+    if (!publicKey || !privateKey) return 0;
+  }
   webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') ?? 'https://ericmschaap.github.io/nopa/', publicKey, privateKey);
   const appUrl = Deno.env.get('NOPA_APP_URL') ?? 'https://ericmschaap.github.io/nopa/app/';
 

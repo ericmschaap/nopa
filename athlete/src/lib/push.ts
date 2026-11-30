@@ -2,7 +2,7 @@
 // use their own notifications later; there this reports "unsupported".
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { removePushSubscription, savePushSubscription } from './api';
+import { removePushSubscription, savePushSubscription, vapidPublicKey } from './api';
 import { config } from './config';
 
 export type NudgeState = 'unsupported' | 'needs-home-screen' | 'off' | 'on' | 'blocked';
@@ -22,7 +22,7 @@ function isIosBrowserTab(): boolean {
 }
 
 function supported(): boolean {
-  return Platform.OS === 'web' && !!config.vapidPublicKey && typeof window !== 'undefined'
+  return Platform.OS === 'web' && typeof window !== 'undefined'
     && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
 
@@ -45,10 +45,13 @@ export async function turnNudgeOn(): Promise<NudgeState> {
   if (!supported()) return 'unsupported';
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return permission === 'denied' ? 'blocked' : 'off';
+  // A key set at build time wins (local development); otherwise the server's.
+  const key = config.vapidPublicKey || (await vapidPublicKey());
+  if (!key) throw new Error('nudge_not_ready');
   const reg = await registration();
   await navigator.serviceWorker.ready;
   const sub = (await reg.pushManager.getSubscription())
-    ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(config.vapidPublicKey) as BufferSource }));
+    ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(key) as BufferSource }));
   const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
   await savePushSubscription({ endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth }, Intl.DateTimeFormat().resolvedOptions().timeZone);
   await AsyncStorage.setItem(KEY, json.endpoint);
