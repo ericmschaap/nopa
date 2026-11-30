@@ -18,6 +18,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      early_access: {
+        Row: {
+          consented_at: string
+          email: string
+          source: string
+        }
+        Insert: {
+          consented_at?: string
+          email: string
+          source?: string
+        }
+        Update: {
+          consented_at?: string
+          email?: string
+          source?: string
+        }
+        Relationships: []
+      }
       corners: {
         Row: {
           athlete_name: string
@@ -170,6 +188,10 @@ export type Database = {
           streak_weeks: number
           this_week_kept: boolean
         }[]
+      }
+      join_early_access: {
+        Args: { p_email: string; p_source?: string }
+        Returns: undefined
       }
       get_corner_by_token: {
         Args: { p_token: string }

@@ -458,3 +458,46 @@ describe('plan: sessions and messages left for a day', () => {
     assert.equal(link.athlete_name, 'Sam');
   });
 });
+
+describe('early access: the front door list', () => {
+  const email = () => `Test.${Date.now()}.${Math.random().toString(36).slice(2)}@Example.com`;
+
+  test('anyone can join with an email, stored lower-case with the time they agreed', async () => {
+    const e = email();
+    const r = await rpc('join_early_access', { p_email: `  ${e} ` });
+    assert.equal(r.ok, true);
+    const rows = await admin(`/rest/v1/early_access?email=eq.${encodeURIComponent(e.toLowerCase())}&select=*`);
+    assert.equal(rows.json.length, 1);
+    assert.ok(rows.json[0].consented_at);
+    assert.equal(rows.json[0].source, 'front-door');
+  });
+
+  test('joining twice is accepted and keeps one row', async () => {
+    const e = email();
+    assert.equal((await rpc('join_early_access', { p_email: e })).ok, true);
+    assert.equal((await rpc('join_early_access', { p_email: e })).ok, true);
+    const rows = await admin(`/rest/v1/early_access?email=eq.${encodeURIComponent(e.toLowerCase())}&select=email`);
+    assert.equal(rows.json.length, 1);
+  });
+
+  test('something that is not an email is refused', async () => {
+    for (const bad of ['', 'nope', 'a@b', 'two words@x.com']) {
+      const r = await rpc('join_early_access', { p_email: bad });
+      assert.equal(r.ok, false, `accepted "${bad}"`);
+      assert.match(r.json.message, /email_invalid/);
+    }
+  });
+
+  test('nobody can read, change or delete the list through the API', async () => {
+    await rpc('join_early_access', { p_email: email() });
+    const read = await api('/rest/v1/early_access?select=*');
+    assert.ok(!read.ok || read.json.length === 0, 'anon can read early_access');
+    const athlete = await newAthlete();
+    const asAthlete = await api('/rest/v1/early_access?select=*', { token: athlete.token });
+    assert.ok(!asAthlete.ok || asAthlete.json.length === 0, 'an athlete can read early_access');
+    const write = await api('/rest/v1/early_access', { method: 'POST', body: { email: 'direct@example.com' } });
+    assert.equal(write.ok, false, 'anon can insert directly');
+    const del = await api('/rest/v1/early_access?email=neq.x', { method: 'DELETE' });
+    assert.ok(!del.ok || (Array.isArray(del.json) && del.json.length === 0));
+  });
+});

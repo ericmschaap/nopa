@@ -21,7 +21,8 @@ plain-language explanations live in Notion; screens live in Figma (see [`CLAUDE.
 | `changes/` | Change proposals in progress, and `archive/` for finished ones |
 | `app/` | Web build of the athlete app on the hosted project, served at https://ericmschaap.github.io/nopa/app/ (rebuild with `npm run athlete:publish-web`) |
 | `demo/` | A self-contained demo of both sides with no backend, published as a Claude artifact |
-| `index.html` | The earlier milestone 1 playback-proof page. Not part of the product. |
+| `index.html`, `privacy.html`, `og.png` | The front door (landing page) at the site root, with the early-access list. |
+| `playback-test/` | The earlier milestone 1 playback-proof page. Not part of the product. |
 
 ## Run it on your computer
 
