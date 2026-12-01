@@ -6,7 +6,8 @@ import { BricolageGrotesque_400Regular } from '@expo-google-fonts/bricolage-grot
 import { BricolageGrotesque_500Medium } from '@expo-google-fonts/bricolage-grotesque/500Medium';
 import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold';
 import { Platform } from 'react-native';
-import { claimCorner, listCorners } from './src/lib/api';
+import { claimCorner, listCorners, recordCircleSource } from './src/lib/api';
+import { arrivalFrom, rememberArrival, takeArrival, webStore, withoutArrival } from './src/lib/source';
 import { isConfigured } from './src/lib/config';
 import type { Corner } from './src/lib/corner';
 import { heardOutbox } from './src/lib/heard';
@@ -50,6 +51,20 @@ async function claimFromLink(): Promise<boolean> {
   try { await claimCorner(own); return true; } catch { return false; }
 }
 
+/** ?from=…&ref=… (013): remember what brought this athlete here, then tidy the address. */
+function noteArrival() {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+  const a = arrivalFrom(window.location.href);
+  if (!a) return;
+  rememberArrival(webStore(), a);
+  window.history.replaceState(null, '', withoutArrival(window.location.href));
+}
+
+/** The sender page on the same site says "This is your circle" to the athlete (013). */
+function rememberOwnLinks(corners: Corner[]) {
+  webStore().set('nopa.mine', JSON.stringify(corners.map((c) => c.share_token)));
+}
+
 export default function App() {
   const t = useTheme();
   const [fontsReady] = useFonts({ BricolageGrotesque_400Regular, BricolageGrotesque_500Medium, BricolageGrotesque_800ExtraBold });
@@ -62,6 +77,7 @@ export default function App() {
     setState('loading');
     try {
       addWebAppLinks();
+      noteArrival();
       await ensureSignedIn();
       const hadLink = Platform.OS === 'web' && typeof window !== 'undefined' && window.location.search.includes('own=');
       if (hadLink && !(await claimFromLink())) setClaimFailed(true);
@@ -76,6 +92,7 @@ export default function App() {
   }, []);
 
   useEffect(() => { if (isConfigured) void load(); }, [load]);
+  useEffect(() => { if (state === 'ready') rememberOwnLinks(corners); }, [corners, state]);
 
   let body;
   if (!isConfigured) {
@@ -101,7 +118,10 @@ export default function App() {
         first={corners.length === 0}
         onCancel={() => setScreen({ name: 'corners' })}
         onCreated={(corner) => {
-          setCorners((all) => [...all, corner].sort((a, b) => a.finish_date.localeCompare(b.finish_date)));
+          const arrival = takeArrival(webStore());
+          void recordCircleSource(corner.id, arrival.source, arrival.ref);
+          const all = [...corners, corner].sort((a, b) => a.finish_date.localeCompare(b.finish_date));
+          setCorners(all);
           setScreen({ name: 'week', corner, fresh: true });
         }}
       />

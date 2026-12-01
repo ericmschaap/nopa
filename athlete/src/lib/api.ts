@@ -35,13 +35,24 @@ export type NoteRow = {
   created_at: string;
   /** When the athlete opened it (read it, or started playing it). */
   heard_at: string | null;
+  /** When the athlete sent a heart back (013). */
+  thanked_at: string | null;
+};
+
+/** The athlete's reply to one message (013): a few words, or up to 20 s of voice. */
+export type ReplyRow = {
+  note_id: string;
+  kind: 'voice' | 'text';
+  body: string | null;
+  audio_path: string | null;
+  duration_ms: number | null;
 };
 
 /** All notes in a corner, oldest first. */
 export async function listNotes(cornerId: string): Promise<NoteRow[]> {
   const { data, error } = await supabase
     .from('notes')
-    .select('id, session_id, sender_name, kind, body, audio_path, duration_ms, created_at, heard_at')
+    .select('id, session_id, sender_name, kind, body, audio_path, duration_ms, created_at, heard_at, thanked_at')
     .eq('corner_id', cornerId)
     .order('created_at');
   if (error) throw error;
@@ -152,5 +163,47 @@ export async function savePushSubscription(sub: { endpoint: string; p256dh: stri
 
 export async function removePushSubscription(endpoint: string): Promise<void> {
   const { error } = await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint);
+  if (error) throw error;
+}
+
+/** Keep a note of where this athlete's first goal came from (013). Never fails the caller. */
+export async function recordCircleSource(cornerId: string, source: string, fromToken: string | null): Promise<void> {
+  const { error } = await supabase.rpc('record_circle_source', { p_corner_id: cornerId, p_source: source, p_from_token: fromToken });
+  if (error) console.warn('record_circle_source', error.message);
+}
+
+/** The athlete's replies in a circle. */
+export async function listReplies(noteIds: string[]): Promise<ReplyRow[]> {
+  if (!noteIds.length) return [];
+  const { data, error } = await supabase.from('note_replies').select('note_id, kind, body, audio_path, duration_ms').in('note_id', noteIds);
+  if (error) throw error;
+  return data as ReplyRow[];
+}
+
+/** Send a heart back for an opened message, or take it back. */
+export async function thankNote(noteId: string, thanked: boolean): Promise<string | null> {
+  const { data, error } = await supabase.rpc('thank_note', { p_note_id: noteId, p_thanked: thanked });
+  if (error) throw error;
+  return (data as string | null) ?? null;
+}
+
+/** Reply with a few words. Replaces an earlier reply. */
+export async function replyWithText(noteId: string, body: string): Promise<void> {
+  const { error } = await supabase.rpc('reply_to_note', { p_note_id: noteId, p_body: body });
+  if (error) throw error;
+}
+
+/** Reply with a voice message (mono WAV, at most 20 s): upload into the circle, then attach. */
+export async function replyWithVoice(cornerId: string, noteId: string, wav: Blob, durationMs: number): Promise<void> {
+  const id = globalThis.crypto.randomUUID();
+  const path = `replies/${cornerId}/${id}.wav`;
+  const { error: upError } = await supabase.storage.from('notes').upload(path, wav, { contentType: 'audio/wav' });
+  if (upError) throw upError;
+  const { error } = await supabase.rpc('reply_to_note', { p_note_id: noteId, p_audio_path: path, p_duration_ms: durationMs });
+  if (error) throw error;
+}
+
+export async function removeReply(noteId: string): Promise<void> {
+  const { error } = await supabase.rpc('remove_reply', { p_note_id: noteId });
   if (error) throw error;
 }

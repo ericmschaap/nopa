@@ -37,12 +37,26 @@ sender streaks, no competition.
    native app proves locked-phone playback.
 4. **Athletes are the hard side.** Every athlete flow is as low-friction as possible: no login
    screen, no reading, tap Start and put the phone away.
-5. **Senders need no account.** They open a share link in a phone browser, record, done.
-   Afterwards they can optionally leave a number or email to hear when the athlete listened.
+5. **Senders need no account.** They open a share link in a phone or laptop browser, write or
+   record, done. Afterwards they can optionally leave an email to hear when the athlete opened
+   it (changed in 013; offered only once Nopa has a sending address). Never an install.
 6. **A shared circle streak** keeps people coming back: everyone in the circle keeps it alive
    together, shown as weeks side by side.
 7. **Sits alongside WhatsApp.** The share link is made to be dropped into an existing group
    chat. Nopa does not replace the chat.
+
+## Where things happen (013)
+
+| Place | Who | Its job |
+| --- | --- | --- |
+| **Website** (front door, `feedback/`) | Anyone curious | Say what Nopa is, start a circle, collect feedback and "I'd use this" |
+| **Sender page** (the share link) | Friends and family | Write or record, send; come back to see it opened, the heart and the reply |
+| **App** (phase 1: the web app on the home screen) | Athletes | Goal, link, morning nudge, open messages, thank and reply, streak |
+
+The pull from sender to athlete is quiet and never stands before sending: "Start your own
+circle" after sending, "Got a goal of your own?" once their message is opened (on the link and
+in the email), and the athlete's thank-you or reply. Every new circle records which moment
+brought it (`share-links` R7).
 
 ## How it works today (v1 behaviour)
 
@@ -76,6 +90,7 @@ message from the circle. Weeks run Monday to Sunday.
 | heard-tracking | [`heard-tracking/spec.md`](heard-tracking/spec.md) |
 | streak | [`streak/spec.md`](streak/spec.md) |
 | messages (phase 1) | [`messages/spec.md`](messages/spec.md) |
+| feedback | [`feedback/spec.md`](feedback/spec.md) |
 
 ## Agreed details
 
@@ -84,8 +99,8 @@ message from the circle. Weeks run Monday to Sunday.
   server transcoding. A written one is at most 1,000 characters.
 - A message not opened on its day stays under Today until it is.
 - Senders see how many messages each day has, never from whom.
-- Look: calm and plain. A serif for names and moments, a light sans for the rest, one muted
-  green, no boxes, no decoration. Figma is the source of truth for the look.
+- Look (L1, agreed 30 Nov 2026): lavender ground, plum cards, lime actions, Bricolage
+  Grotesque. Tokens in `design/tokens.mjs`; Figma is the source of truth for the look.
 
 ## Personal data
 
@@ -97,7 +112,8 @@ the Notion decisions log.
 ## Open product decisions (raised with Eric, not assumed)
 
 - Client stack, decided by locked-phone playback: `changes/010-stack-decision`.
-- Notifications to senders (email, SMS, WhatsApp) and which provider (#15).
+- Notifications to senders: email agreed in 013 (Resend, once a domain exists); SMS and
+  WhatsApp not planned (#15).
 - How a session starts in phase 2: athlete taps Start, or something smarter.
 
 ## Out of scope until v1 works
