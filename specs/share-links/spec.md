@@ -53,3 +53,29 @@ The system SHALL NOT expose other supporters' notes, names or contacts through t
   WHEN a supporter opens the share link
   THEN they can read only the athlete's first name, the goal, its day, the shared streak, and
   how many messages each upcoming session has.
+
+### R6 — Nothing stands before sending (added in 013)
+The sender page SHALL NOT ask for an install, an account or a contact before a message is sent,
+and SHALL NOT show an install banner.
+
+- GIVEN a friend opening a share link for the first time
+  WHEN they write a message and send it
+  THEN they were asked for nothing but a first name.
+
+### R7 — Every new circle says where it came from (added in 013)
+The system SHALL record, once per circle, the moment that brought its athlete (after sending,
+opened on the link, opened email, front door, feedback, direct) and, for a sender link, which
+circle it came from. No personal data is kept with it.
+
+- GIVEN Anna, who sent Sam a message and tapped "Start your own circle"
+  WHEN she makes a goal in the app
+  THEN her circle is recorded as started "after sending", from Sam's circle.
+  Verified by `e2e/pull.spec.mjs`, `e2e/db.test.mjs`, `athlete/src/lib/source.test.ts`.
+
+### R8 — The athlete is sent to the app (added in 013)
+The sender page SHALL recognise the circle's own athlete (in a browser where the app knows
+them) and offer to open the app instead of the sender flow.
+
+### R9 — The quiet pull (added in 013)
+The sender page SHALL offer "Start your own circle" after sending, and "Got a goal of your own?
+Start a circle" once one of their messages has been opened. Neither ever blocks sending.

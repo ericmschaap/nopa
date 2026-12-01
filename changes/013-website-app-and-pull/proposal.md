@@ -1,7 +1,7 @@
 # 013 — Website, app and the pull from sender to athlete
 
-Status: **proposed, waiting for Eric.** Direction agreed in the project chat on 1 Dec 2026
-(roles, and pull mechanisms 1, 2 and 5); the details below need his OK before building.
+Status: **agreed with Eric on 1 Dec 2026** (all three decisions as recommended), built in PR #25. Direction agreed in the project chat on 1 Dec 2026
+(roles, and pull mechanisms 1, 2 and 5).
 
 ## Why
 
