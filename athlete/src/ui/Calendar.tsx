@@ -19,25 +19,25 @@ export function Calendar(props: {
   const t = useTheme();
   const [page, setPage] = useState(0);
   const days = calendarDays(props.today, 5, page);
-  const dot = (key: string, color: string, hollow = false) => (
-    <View key={key} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: hollow ? 'transparent' : color, borderWidth: hollow ? 1.2 : 0, borderColor: color }} />
+  const dot = (key: string, color: string, hollow = false, faint = false) => (
+    <View key={key} style={{ width: 6, height: 6, borderRadius: 3, opacity: faint ? 0.4 : 1, backgroundColor: hollow ? 'transparent' : color, borderWidth: hollow ? 1.2 : 0, borderColor: color }} />
   );
   return (
     <View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
         <Pressable accessibilityRole="button" accessibilityLabel="earlier weeks" disabled={page === 0} onPress={() => setPage((p) => p - 1)}
           style={{ minWidth: 44, minHeight: 36, justifyContent: 'center', opacity: page === 0 ? 0 : 1 }}>
-          <Text style={{ fontFamily: fonts.sans, fontSize: 20, color: t.pencil }}>‹</Text>
+          <Text style={{ fontFamily: fonts.text, fontSize: 20, color: t.muted }}>‹</Text>
         </Pressable>
-        <Text style={{ fontFamily: fonts.sans, fontSize: 16, color: t.pencil }}>{monthsShown(days)}</Text>
+        <Text style={{ fontFamily: fonts.text, fontSize: 16, color: t.muted }}>{monthsShown(days)}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="later weeks" disabled={days[days.length - 1] >= props.lastDay} onPress={() => setPage((p) => p + 1)}
           style={{ minWidth: 44, minHeight: 36, justifyContent: 'center', alignItems: 'flex-end', opacity: days[days.length - 1] >= props.lastDay ? 0 : 1 }}>
-          <Text style={{ fontFamily: fonts.sans, fontSize: 20, color: t.pencil }}>›</Text>
+          <Text style={{ fontFamily: fonts.text, fontSize: 20, color: t.muted }}>›</Text>
         </Pressable>
       </View>
       <View style={{ flexDirection: 'row' }}>
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((w, i) => (
-          <Text key={i} style={{ flex: 1, textAlign: 'center', fontFamily: fonts.sans, fontSize: 13, color: t.pencil, paddingBottom: 6 }}>{w}</Text>
+          <Text key={i} style={{ flex: 1, textAlign: 'center', fontFamily: fonts.text, fontSize: 13, color: t.muted, paddingBottom: 6 }}>{w}</Text>
         ))}
       </View>
       {[0, 1, 2, 3, 4].map((row) => (
@@ -52,17 +52,17 @@ export function Calendar(props: {
                 style={{ flex: 1, alignItems: 'center', paddingTop: 6, paddingBottom: 4, minHeight: 58, opacity: past ? 0.45 : 1 }}>
                 <View style={{
                   width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
-                  backgroundColor: selected ? t.ink : 'transparent', borderWidth: isToday && !selected ? 1 : 0, borderColor: t.ink,
+                  backgroundColor: selected ? t.ink : 'transparent', borderWidth: isToday && !selected ? 2 : 0, borderColor: t.ink,
                 }}>
-                  <Text style={{ fontFamily: info?.planned ? fonts.sansMedium : fonts.sans, fontSize: 16, color: selected ? t.paper : info?.planned ? t.ink : t.pencil }}>
+                  <Text style={{ fontFamily: info?.planned ? fonts.medium : fonts.text, fontSize: 16, color: selected ? t.ground : info?.planned ? t.ink : t.muted }}>
                     {dayOfMonth(day)}
                   </Text>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 3, height: 8, alignItems: 'center', marginTop: 3 }}>
-                  {Array.from({ length: Math.min(waiting, 3) }, (_, i) => dot(`w${i}`, t.sage))}
-                  {waiting > 3 ? <Text style={{ fontFamily: fonts.sans, fontSize: 11, lineHeight: 11, color: t.sage }}>+</Text> : null}
-                  {waiting === 0 && heard > 0 ? Array.from({ length: Math.min(heard, 3) }, (_, i) => dot(`h${i}`, t.rule)) : null}
-                  {waiting === 0 && heard === 0 && info?.planned && !past ? dot('none', t.pencil, true) : null}
+                  {Array.from({ length: Math.min(waiting, 3) }, (_, i) => dot(`w${i}`, t.ink))}
+                  {waiting > 3 ? <Text style={{ fontFamily: fonts.text, fontSize: 11, lineHeight: 11, color: t.ink }}>+</Text> : null}
+                  {waiting === 0 && heard > 0 ? Array.from({ length: Math.min(heard, 3) }, (_, i) => dot(`h${i}`, t.ink, false, true)) : null}
+                  {waiting === 0 && heard === 0 && info?.planned && !past ? dot('none', t.muted, true) : null}
                 </View>
               </Pressable>
             );
@@ -70,8 +70,8 @@ export function Calendar(props: {
         </View>
       ))}
       <View style={{ flexDirection: 'row', gap: 16, marginTop: 10, alignItems: 'center' }}>
-        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>{dot('l1', t.sage)}<Text style={{ fontFamily: fonts.sans, fontSize: 14, color: t.pencil }}>a message waiting</Text></View>
-        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>{dot('l2', t.pencil, true)}<Text style={{ fontFamily: fonts.sans, fontSize: 14, color: t.pencil }}>no one yet</Text></View>
+        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>{dot('l1', t.ink)}<Text style={{ fontFamily: fonts.text, fontSize: 14, color: t.muted }}>a message waiting</Text></View>
+        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>{dot('l2', t.muted, true)}<Text style={{ fontFamily: fonts.text, fontSize: 14, color: t.muted }}>no one yet</Text></View>
       </View>
     </View>
   );

@@ -17,8 +17,8 @@ export function KeptOut(props: {
 }) {
   const t = useTheme();
   if (props.hidden.length === 0 && props.removed.length === 0) return null;
-  const row = { borderTopWidth: 1, borderTopColor: t.rule, paddingVertical: 10, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12 };
-  const name = { flex: 1, fontFamily: fonts.sans, fontSize: 16, color: t.ink };
+  const row = { borderTopWidth: 1, borderTopColor: t.line, paddingVertical: 10, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12 };
+  const name = { flex: 1, fontFamily: fonts.text, fontSize: 16, color: t.ink };
   return (
     <View testID="kept-out" style={{ gap: 8 }}>
       <Moment>Kept out</Moment>

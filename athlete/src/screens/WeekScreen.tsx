@@ -48,18 +48,18 @@ export function WeekScreen(props: { corner: Corner; canCancel: boolean; onDone: 
         <Title>Your usual week</Title>
         <Body soft>Here is a starting point, not a plan we know about you. Tap a day to change it: rest, an easy one, a hard one or a long one. It fills your calendar up to your goal, and you can change any single day later.</Body>
       </View>
-      <View style={{ borderTopWidth: 1, borderTopColor: t.rule }}>
+      <View style={{ borderTopWidth: 1, borderTopColor: t.line }}>
         {week.map((d, i) => (
-          <View key={i} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 54, borderBottomWidth: 1, borderBottomColor: t.rule }}>
-            <Text style={{ width: 52, fontFamily: fonts.sans, fontSize: 16, color: t.pencil }}>{NAMES[i]}</Text>
+          <View key={i} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 54, borderBottomWidth: 1, borderBottomColor: t.line }}>
+            <Text style={{ width: 52, fontFamily: fonts.text, fontSize: 16, color: t.muted }}>{NAMES[i]}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel={`${NAMES[i]}: ${d ? KIND_TITLE[d.kind] : 'rest'}`} onPress={() => nextKind(i)}
               style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
-              <Text style={{ fontFamily: fonts.sans, fontSize: 17, color: d ? t.ink : t.pencil }}>{d ? KIND_TITLE[d.kind] : 'rest'}</Text>
+              <Text style={{ fontFamily: fonts.text, fontSize: 17, color: d ? t.ink : t.muted }}>{d ? KIND_TITLE[d.kind] : 'rest'}</Text>
             </Pressable>
             {d ? (
               <Pressable accessibilityRole="button" accessibilityLabel={`${NAMES[i]} length: ${shortLong(d.minutes)}`} onPress={() => nextLength(i)}
                 style={{ minWidth: 84, minHeight: 44, justifyContent: 'center', alignItems: 'flex-end' }}>
-                <Text style={{ fontFamily: fonts.sans, fontSize: 17, color: t.ink }}>{shortLong(d.minutes)}</Text>
+                <Text style={{ fontFamily: fonts.text, fontSize: 17, color: t.ink }}>{shortLong(d.minutes)}</Text>
               </Pressable>
             ) : null}
           </View>

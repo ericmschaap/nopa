@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-const roots = ['supporter', 'e2e', 'scripts'];
+const roots = ['supporter', 'e2e', 'scripts', 'design'];
 const files = [];
 const walk = (dir) => {
   for (const name of readdirSync(dir)) {
@@ -31,6 +31,14 @@ const copy = readFileSync('supporter/index.html', 'utf8').replace(/<script[\s\S]
 if (/\bcorners?\b/i.test(copy.replace(/<[^>]+>/g, ' '))) {
   failed++;
   console.error('supporter/index.html: visible copy says "corner"; say "circle" or "goal".');
+}
+
+// The identity tokens in the athlete app and supporter page come from design/tokens.mjs.
+try {
+  execFileSync(process.execPath, ['scripts/tokens.mjs', '--check'], { stdio: 'pipe' });
+} catch (e) {
+  failed++;
+  console.error(String(e.stderr));
 }
 
 console.log(`lint: ${files.length} files checked, ${failed} problem(s)`);
