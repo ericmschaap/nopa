@@ -12,11 +12,15 @@ test.beforeEach(async ({ page }) => {
 
 async function friendSends(context, link, text = 'Enjoy the long one!') {
   const friend = await context.newPage();
+  friend.on('pageerror', (e) => { throw e; });
   await friend.goto(link);
   await friend.locator('#p-any').click();
   await friend.getByLabel('Your message').fill(text);
   await friend.getByLabel('Your first name').fill('Anna');
   await friend.getByRole('button', { name: 'Send', exact: true }).click();
+  // If sending fails, say why rather than only "no Thank you".
+  await expect(friend.locator('#v-sent, #n-send-oops:not([hidden])').first()).toBeVisible({ timeout: 15_000 });
+  await expect(friend.locator('#n-send-oops')).toBeHidden();
   await expect(friend.getByRole('heading', { name: 'Thank you' })).toBeVisible();
   return friend;
 }
