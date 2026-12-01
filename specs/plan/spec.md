@@ -8,7 +8,7 @@ Status: built in change 009. Server: `sessions`, `set_usual_week`, `set_session`
 page: `supporter/app.js`. Verified by `plan.test.ts`, `e2e/db.test.mjs`,
 `e2e/athlete-corners.spec.mjs`, `e2e/supporter.spec.mjs`.
 
-Not built: importing a plan from Garmin, Polar, a calendar or a file.
+Not built: importing a plan from Garmin, Polar, a calendar or a file (proposed in change 015).
 
 ## Requirements
 
