@@ -47,3 +47,29 @@ only there).
 - GIVEN a rest day
   WHEN the morning comes
   THEN no notification is sent.
+
+### R5 — Thank and reply (added in 013)
+The athlete SHALL be able to send a heart back for an opened message and one reply: a few words
+(up to 500 characters) or up to 20 seconds of voice (web app; the native app later). Only that
+message's sender SHALL see it, on their link and in the "opened" email.
+
+- GIVEN Sam opened Anna's message and replied "It carried me"
+  WHEN Anna reopens her link
+  THEN she sees that Sam opened it, the heart if he sent one, and his reply
+  AND Ben, who also sent a message, sees none of it.
+  Verified by `e2e/pull.spec.mjs` and `e2e/db.test.mjs`. Server: `thank_note`, `reply_to_note`,
+  `remove_reply`, `my_sent_messages`; voice replies reach the sender through the `nopa-reply`
+  edge function (a 10-minute link).
+
+### R6 — "Tell me when Sam opens it" (added in 013)
+After sending, the sender page SHALL offer one optional email field, but only once Nopa has a
+sending address (`opened_email_ready`). The system SHALL send one email per message, 20 minutes
+after it was first opened (so a thank-you or reply can go with it), and none after that. Every
+email has a link that removes the address everywhere. The address is deleted with the message
+or the goal.
+
+- GIVEN Anna left her email with her message and Sam opens it
+  WHEN 20 minutes have passed
+  THEN Anna gets one email: "Sam opened your message", with Sam's reply if there is one, and a
+  quiet "Got a goal of your own? Start a circle."
+  Verified by `nopa-cron/opened.test.ts`, `e2e/db.test.mjs`, `e2e/pull.spec.mjs`.

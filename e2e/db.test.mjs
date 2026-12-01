@@ -1,6 +1,7 @@
 // Database-level checks of the server rules, run against the local Supabase stack:
 //   npm run db:test
-import { test, describe } from 'node:test';
+import { test, describe, after } from 'node:test';
+import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { admin, api, day, getNote, makeWav, newAthlete, newSenderKey, newAudioPath, rpc, seedCorner, seedSession, sendNote, sendText, sendVoice, setOpened, sql, uploadAudio } from './helpers.mjs';
 
@@ -136,7 +137,8 @@ describe('recording: sending a message with no account', () => {
     const byToken = Object.fromEntries(r.json.map((m) => [m.delete_token, m]));
     assert.notEqual(byToken[first.delete_token].opened_at, null);
     assert.equal(byToken[second.delete_token].opened_at, null);
-    assert.deepEqual(Object.keys(r.json[0]).sort(), ['created_at', 'delete_token', 'opened_at']);
+    assert.deepEqual(Object.keys(r.json[0]).sort(),
+      ['created_at', 'delete_token', 'email_asked', 'opened_at', 'reply_body', 'reply_duration_ms', 'reply_kind', 'thanked_at']);
   });
 
   test('R10: a sender removes their message with its token; the audio is queued for removal', async () => {
@@ -270,7 +272,7 @@ describe('clean-up and measurement', () => {
     await rpc('remove_my_message', { p_delete_token: sent.delete_token });
     const events = (await admin(`/rest/v1/events?corner_id=eq.${corner.id}&order=id`)).json;
     assert.deepEqual(events.map((e) => e.kind), ['circle_created', 'link_opened', 'message_sent_text', 'message_sent_voice', 'message_opened', 'message_removed']);
-    assert.deepEqual(Object.keys(events[0]).sort(), ['corner_id', 'created_at', 'id', 'kind']);
+    assert.deepEqual(Object.keys(events[0]).sort(), ['corner_id', 'created_at', 'from_corner_id', 'id', 'kind', 'source']);
     for (const token of [undefined, a.token]) {
       const r = await api('/rest/v1/events?select=*', { token });
       assert.ok(!r.ok || r.json.length === 0);
@@ -777,5 +779,163 @@ describe('message-safety: the athlete stays in control', () => {
     for (let i = 0; i < 100; i++) await sendText(busy, `F${i}`, 'hi', { createdAt: new Date(Date.now() - 2 * 3600e3).toISOString() });
     const full = await rpc('submit_message', { p_token: busy.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Z', p_body: 'hi' });
     assert.match(full.json.message, /^too_many_messages$/);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// 013: where circles come from, thank-yous and replies, the "opened" email, feedback.
+// ---------------------------------------------------------------------------------------------
+describe('013 share-links R7: where a circle came from', () => {
+  test('a circle started after sending records the source and the circle it came from, once', async () => {
+    const sam = await seedCorner(await newAthlete());
+    const anna = await newAthlete();
+    const own = await seedCorner(anna, { name: 'A first 10K' });
+    const r = await rpc('record_circle_source', { p_corner_id: own.id, p_source: 'after_sending', p_from_token: sam.share_token }, { token: anna.token });
+    assert.equal(r.status, 204);
+    await rpc('record_circle_source', { p_corner_id: own.id, p_source: 'front_door' }, { token: anna.token });
+    const events = (await admin(`/rest/v1/events?corner_id=eq.${own.id}&kind=eq.circle_source`)).json;
+    assert.equal(events.length, 1);
+    assert.equal(events[0].source, 'after_sending');
+    assert.equal(events[0].from_corner_id, sam.id);
+  });
+
+  test('only the owner can record it, and an unknown source is refused', async () => {
+    const own = await seedCorner(await newAthlete());
+    const other = await newAthlete();
+    assert.equal((await rpc('record_circle_source', { p_corner_id: own.id, p_source: 'direct' }, { token: other.token })).ok, false);
+    assert.equal((await rpc('record_circle_source', { p_corner_id: own.id, p_source: 'direct' })).ok, false);
+    const a2 = await newAthlete();
+    const c2 = await seedCorner(a2);
+    assert.equal((await rpc('record_circle_source', { p_corner_id: c2.id, p_source: 'billboard' }, { token: a2.token })).ok, false);
+  });
+});
+
+describe('013 messages: the athlete thanks or replies, only that sender sees it', () => {
+  test('thank and a written reply need the message opened first; the sender sees both', async () => {
+    const a = await newAthlete();
+    const corner = await seedCorner(a);
+    const anna = await sendText(corner, 'Anna');
+    const ben = await sendText(corner, 'Ben');
+    assert.equal((await rpc('thank_note', { p_note_id: anna.id }, { token: a.token })).ok, false, 'not opened yet');
+    await rpc('mark_note_heard', { p_note_id: anna.id }, { token: a.token });
+    assert.equal((await rpc('thank_note', { p_note_id: anna.id }, { token: a.token })).ok, true);
+    assert.equal((await rpc('reply_to_note', { p_note_id: anna.id, p_body: '  Thank you, it carried me  ' }, { token: a.token })).ok, true);
+    const mine = (await rpc('my_sent_messages', { p_delete_tokens: [anna.delete_token] })).json[0];
+    assert.notEqual(mine.thanked_at, null);
+    assert.equal(mine.reply_kind, 'text');
+    assert.equal(mine.reply_body, 'Thank you, it carried me');
+    const other = (await rpc('my_sent_messages', { p_delete_tokens: [ben.delete_token] })).json[0];
+    assert.equal(other.thanked_at, null);
+    assert.equal(other.reply_body, null);
+  });
+
+  test('nobody else can thank, reply or read replies', async () => {
+    const a = await newAthlete();
+    const corner = await seedCorner(a);
+    const sent = await sendText(corner, 'Anna');
+    await rpc('mark_note_heard', { p_note_id: sent.id }, { token: a.token });
+    await rpc('reply_to_note', { p_note_id: sent.id, p_body: 'Thanks' }, { token: a.token });
+    const stranger = await newAthlete();
+    assert.equal((await rpc('thank_note', { p_note_id: sent.id }, { token: stranger.token })).ok, false);
+    assert.equal((await rpc('reply_to_note', { p_note_id: sent.id, p_body: 'hi' }, { token: stranger.token })).ok, false);
+    assert.equal((await rpc('reply_to_note', { p_note_id: sent.id, p_body: 'hi' })).ok, false);
+    for (const token of [undefined, stranger.token]) {
+      const r = await api('/rest/v1/note_replies?select=*', { token });
+      assert.ok(!r.ok || r.json.length === 0, 'replies leak');
+    }
+    const own = await api('/rest/v1/note_replies?select=*', { token: a.token });
+    assert.equal(own.json.length, 1);
+  });
+
+  test('a voice reply: uploaded by the owner into their circle, at most 20 s, gone with the message', async () => {
+    const a = await newAthlete();
+    const corner = await seedCorner(a);
+    const sent = await sendText(corner, 'Anna');
+    await rpc('mark_note_heard', { p_note_id: sent.id }, { token: a.token });
+    const path = `replies/${corner.id}/${randomUUID()}.wav`;
+    const stranger = await newAthlete();
+    assert.equal((await uploadAudio(`replies/${corner.id}/${randomUUID()}.wav`, makeWav(1), { token: stranger.token })).ok, false);
+    assert.equal((await uploadAudio(path, makeWav(1), { token: a.token })).ok, true);
+    assert.equal((await rpc('reply_to_note', { p_note_id: sent.id, p_audio_path: path, p_duration_ms: 25000 }, { token: a.token })).ok, false);
+    assert.equal((await rpc('reply_to_note', { p_note_id: sent.id, p_audio_path: path, p_duration_ms: 1000 }, { token: a.token })).ok, true);
+    assert.equal((await rpc('reply_audio_for_sender', { p_delete_token: sent.delete_token })).ok, false, 'anon cannot ask for the path');
+    const viaService = await admin('/rest/v1/rpc/reply_audio_for_sender', { method: 'POST', body: { p_delete_token: sent.delete_token } });
+    assert.equal(viaService.json, path);
+    await rpc('remove_my_message', { p_delete_token: sent.delete_token });
+    const queued = (await admin(`/rest/v1/audio_to_delete?path=eq.${encodeURIComponent(path)}`)).json;
+    assert.equal(queued.length, 1);
+  });
+});
+
+describe('013 messages: the "they opened it" email', () => {
+  const setMail = (on) => {
+    sql("delete from vault.secrets where name in ('nopa_resend_key', 'nopa_mail_from')");
+    if (on) sql("select vault.create_secret('re_test', 'nopa_resend_key'); select vault.create_secret('Nopa <hello@example.org>', 'nopa_mail_from')");
+  };
+  after(() => setMail(false));
+
+  test('without a sending address nothing is offered or stored', async () => {
+    setMail(false);
+    const sent = await sendText(await seedCorner(await newAthlete()), 'Anna');
+    assert.equal((await rpc('opened_email_ready', {})).json, false);
+    assert.equal((await rpc('ask_opened_email', { p_delete_token: sent.delete_token, p_email: 'anna@example.org' })).ok, false);
+  });
+
+  test('one email per message, 20 minutes after opening, with the reply; stop removes the address', async () => {
+    setMail(true);
+    assert.equal((await rpc('opened_email_ready', {})).json, true);
+    const a = await newAthlete();
+    const corner = await seedCorner(a);
+    const sent = await sendText(corner, 'Anna');
+    const other = await sendText(corner, 'Anna', 'Again');
+    assert.equal((await rpc('ask_opened_email', { p_delete_token: sent.delete_token, p_email: 'not an email' })).ok, false);
+    assert.equal((await rpc('ask_opened_email', { p_delete_token: sent.delete_token, p_email: ' Anna@Example.org ' })).json, true);
+    assert.equal((await rpc('ask_opened_email', { p_delete_token: other.delete_token, p_email: 'anna@example.org' })).json, true);
+    assert.equal((await rpc('my_sent_messages', { p_delete_tokens: [sent.delete_token] })).json[0].email_asked, true);
+    for (const t of [undefined, a.token]) {
+      const r = await api('/rest/v1/note_contacts?select=*', { token: t });
+      assert.ok(!r.ok || r.json.length === 0, 'contacts leak');
+    }
+    const due = (when) => admin('/rest/v1/rpc/opened_emails_due', { method: 'POST', body: { p_now: when } }).then((r) => r.json.filter((x) => x.note_id === sent.id));
+    assert.equal((await due(new Date().toISOString())).length, 0, 'not opened yet');
+    await rpc('mark_note_heard', { p_note_id: sent.id }, { token: a.token });
+    await rpc('reply_to_note', { p_note_id: sent.id, p_body: 'Thank you!' }, { token: a.token });
+    assert.equal((await due(new Date().toISOString())).length, 0, 'waits 20 minutes for a reply');
+    const later = new Date(Date.now() + 25 * 60e3).toISOString();
+    const [row] = await due(later);
+    assert.equal(row.email, 'anna@example.org');
+    assert.equal(row.reply_body, 'Thank you!');
+    assert.equal((await rpc('opened_emails_due', {})).ok, false, 'service role only');
+    await admin('/rest/v1/rpc/opened_email_sent', { method: 'POST', body: { p_note_id: sent.id } });
+    assert.equal((await due(later)).length, 0, 'sent once');
+    assert.equal((await rpc('stop_opened_emails', { p_stop_token: row.stop_token })).json, true);
+    const left = (await admin(`/rest/v1/note_contacts?contact=eq.anna@example.org`)).json;
+    assert.equal(left.length, 0, 'every row with that address is gone');
+  });
+
+  test('the address goes with the message', async () => {
+    setMail(true);
+    const sent = await sendText(await seedCorner(await newAthlete()), 'Anna');
+    await rpc('ask_opened_email', { p_delete_token: sent.delete_token, p_email: 'gone@example.org' });
+    await rpc('remove_my_message', { p_delete_token: sent.delete_token });
+    assert.equal((await admin('/rest/v1/note_contacts?contact=eq.gone@example.org')).json.length, 0);
+  });
+});
+
+describe('013 feedback: anyone writes, nobody reads through the API', () => {
+  test('feedback and roadmap votes are stored and not readable', async () => {
+    const body = `It would help if ${randomUUID()}`;
+    assert.equal((await rpc('leave_feedback', { p_role: 'sender', p_body: body, p_email: '' })).status, 204);
+    assert.equal((await rpc('leave_feedback', { p_role: 'sender', p_body: '   ' })).ok, false);
+    assert.equal((await rpc('leave_feedback', { p_role: 'coach', p_body: 'hi' })).ok, false);
+    assert.equal((await rpc('vote_roadmap', { p_item: 'in-session' })).status, 204);
+    assert.equal((await rpc('vote_roadmap', { p_item: 'Bad Item!' })).ok, false);
+    const stored = (await admin(`/rest/v1/feedback?body=eq.${encodeURIComponent(body)}`)).json;
+    assert.equal(stored.length, 1);
+    assert.equal(stored[0].email, null);
+    for (const table of ['feedback', 'roadmap_votes', 'roadmap_tally', 'circle_sources']) {
+      const r = await api(`/rest/v1/${table}?select=*`);
+      assert.ok(!r.ok || r.json.length === 0, `anon can read ${table}`);
+    }
   });
 });

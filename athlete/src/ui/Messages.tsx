@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import type { NoteRow } from '../lib/api';
+import type { NoteRow, ReplyRow } from '../lib/api';
+import { ThankReply } from './ThankReply';
 import { playClip, type Clip } from '../lib/clip';
 import { Body, Button, Oops } from './kit';
 import { fonts, useTheme } from './theme';
@@ -16,6 +17,10 @@ const mmss = (ms: number) => { const s = Math.round(ms / 1000); return `${Math.f
  */
 export function Messages(props: {
   notes: NoteRow[];
+  cornerId: string;
+  /** The athlete's replies, by message id. */
+  replies: Record<string, ReplyRow>;
+  onReplied: () => void;
   onOpened: (note: NoteRow) => void;
   onRemove: (note: NoteRow) => Promise<void>;
   /** Hide it: out of Today, kept under "Hidden" to bring back. */
@@ -91,6 +96,7 @@ export function Messages(props: {
               <Button label={playing === n.id ? 'Stop' : n.heard_at ? 'Play again' : 'Play'} kind={n.heard_at ? 'plain' : 'main'} onCard
                 onPress={() => (playing === n.id ? stop() : play(n))} />
             )}
+            {n.heard_at ? <ThankReply cornerId={props.cornerId} note={n} reply={props.replies[n.id] ?? null} onChanged={props.onReplied} /> : null}
             {confirm === n.id ? (
               <View testID={`choices-${n.id}`} style={{ gap: 2, alignItems: 'center' }}>
                 <Body style={{ color: t.onCard }}>Not for you right now?</Body>

@@ -5,6 +5,8 @@
 window.NOPA_CONFIG = {
   // Where an athlete starts their own circle ("Working towards something yourself?").
   appUrl: 'https://ericmschaap.github.io/nopa/app/',
+  // The website's feedback page (013).
+  feedbackUrl: 'https://ericmschaap.github.io/nopa/feedback/',
   supabaseUrl: 'https://ltukqsljtzqfgpvlkdtd.supabase.co',
   supabaseAnonKey:
     'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx0dWtxc2xqdHpxZmdwdmxrZHRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MDEyOTcsImV4cCI6MjExMTM3NzI5N30.fwWjm28ZywvCU1TyR29pPQG5dTJ3Q6tciuVgt7OuEkI',

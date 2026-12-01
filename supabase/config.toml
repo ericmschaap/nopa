@@ -431,3 +431,6 @@ enabled = true
 # The scheduled job checks its own shared secret (x-nopa-cron), not a user JWT.
 [functions.nopa-cron]
 verify_jwt = false
+
+[functions.nopa-reply]
+verify_jwt = false

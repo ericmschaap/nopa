@@ -13,7 +13,9 @@
   var TITLES = { easy: 'an easy one', hard: 'a hard one', long: 'a long one' };
 
   var $ = function (id) { return document.getElementById(id); };
-  var token = new URLSearchParams(location.search).get('c');
+  var params = new URLSearchParams(location.search);
+  var token = params.get('c');
+  var stopToken = params.get('stop');   // "stop these" link from an opened email
 
   var corner = null;            // { name, athlete_name, finish_date, streak_weeks, this_week_kept }
   var plan = [];                // [{ id, day, kind, minutes, messages }]
@@ -24,7 +26,8 @@
   var mode = 'text';            // 'text' or 'voice'
   var page = 0;                 // which block of weeks the calendar shows, 0 = this week
   var lastSent = null;          // { t: delete token, ... } of the message just sent
-  var status = {};              // delete token -> opened_at, from the server
+  var status = {};              // delete token -> { opened_at, thanked_at, reply_kind, reply_body, email_asked }
+  var emailReady = null;        // can this Nopa send "they opened it" emails? (needs a sending address)
 
   // ---------- backend ----------
   function headers(extra) {
@@ -79,7 +82,7 @@
     return rpc('my_sent_messages', { p_delete_tokens: list.map(function (m) { return m.t; }) }).then(function (rows) {
       var known = {};
       status = {};
-      (rows || []).forEach(function (r) { known[r.delete_token] = true; status[r.delete_token] = r.opened_at; });
+      (rows || []).forEach(function (r) { known[r.delete_token] = true; status[r.delete_token] = r; });
       // Removed by the athlete, or gone with the goal: forget it here too.
       saveMine(list.filter(function (m) { return known[m.t]; }));
     }).catch(function () { /* show what we have */ });
@@ -88,6 +91,26 @@
     return rpc('remove_my_message', { p_delete_token: t }).then(function () {
       saveMine(mine().filter(function (m) { return m.t !== t; }));
     });
+  }
+
+  // Where "start your own circle" goes, with the moment that brought them (no names, see 013).
+  function startUrl(source) {
+    var base = CONFIG.appUrl || '../app/';
+    try {
+      var u = new URL(base, location.href);
+      u.searchParams.set('from', source); u.searchParams.set('ref', token);
+      return u.toString();
+    } catch (e) { return base; }
+  }
+  // The athlete's own app keeps the share links of their circles in this browser (same site).
+  function isMyOwnCircle() {
+    try { return JSON.parse(localStorage.getItem('nopa.mine') || '[]').indexOf(token) >= 0; } catch (e) { return false; }
+  }
+  function replyAudio(t) {
+    return fetch(CONFIG.supabaseUrl + '/functions/v1/nopa-reply', {
+      method: 'POST', headers: headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ token: t }),
+    }).then(function (res) { if (!res.ok) throw new Error('reply'); return res.json(); })
+      .then(function (b) { if (!b || !b.url) throw new Error('reply'); return b.url; });
   }
 
   // ---------- days and words ----------
@@ -174,6 +197,9 @@
       who() + ' opens them on the morning of that day.';
     drawTogether();
     drawMine();
+    var yours = isMyOwnCircle();
+    $('p-yours').hidden = !yours;
+    $('p-open-app').href = CONFIG.appUrl || '../app/';
     var today = iso(new Date()), open = plan.filter(function (s) { return s.day >= today; });
     $('p-ask').textContent = open.length ? 'Pick a day to be there for ' + who() + '.' : 'Leave a message for ' + who() + "'s next training day.";
     $('p-any').textContent = open.length ? 'Or any time' : 'Leave a message';
@@ -194,20 +220,41 @@
     return m.day < today ? DAYS[parse(m.day).getDay()] + ' ' + parse(m.day).getDate() + ' ' + MONTHS[parse(m.day).getMonth()] : dayLabel(m.day);
   }
   function drawMine() {
-    var list = mine(), box = $('p-mine-list');
+    var list = mine(), box = $('p-mine-list'), anyOpened = false, name = who();
     $('p-mine').hidden = !list.length;
     box.textContent = '';
     list.forEach(function (m) {
-      var row = el('div'), left = el('span');
+      var st = status[m.t] || {}, item = el('div', 'sent'), row = el('div', 'row'), left = el('span');
+      if (st.opened_at) anyOpened = true;
       left.appendChild(document.createTextNode(sentLabel(m) + (m.kind === 'voice' ? ', voice' : ', written') + ' · '));
-      left.appendChild(el('span', status[m.t] ? 'opened' : 'soft', status[m.t] ? 'opened' : 'not opened yet'));
+      left.appendChild(el('span', st.opened_at ? 'opened' : 'soft', st.opened_at ? name + ' opened it' : 'not opened yet'));
       var rm = el('button', 'txt', 'remove');
       rm.onclick = function () {
         rm.disabled = true;
         removeMine(m.t).then(function () { return load(); }).then(drawPick).catch(function () { rm.disabled = false; });
       };
-      row.appendChild(left); row.appendChild(rm); box.appendChild(row);
+      row.appendChild(left); row.appendChild(rm); item.appendChild(row);
+      if (st.thanked_at || st.reply_kind) {
+        var back = el('div', 'back');
+        if (st.thanked_at) back.appendChild(el('p', null, '♥ ' + name + ' sent you a heart'));
+        if (st.reply_kind === 'text') back.appendChild(el('p', null, name + ' wrote back: “' + st.reply_body + '”'));
+        if (st.reply_kind === 'voice') {
+          var play = el('button', 'txt', 'Play ' + name + "'s reply" + (st.reply_duration_ms ? ' (' + mmss(st.reply_duration_ms) + ')' : ''));
+          play.onclick = function () {
+            play.disabled = true;
+            replyAudio(m.t).then(function (url) {
+              var a = el('audio'); a.controls = true; a.src = url; back.replaceChild(a, play); a.play().catch(function () {});
+            }).catch(function () { play.disabled = false; play.textContent = "That didn't load. Try again"; });
+          };
+          back.appendChild(play);
+        }
+        item.appendChild(back);
+      }
+      box.appendChild(item);
     });
+    // The moment they see it landed is the moment to ask, quietly, about their own goal.
+    $('p-recruit').hidden = !anyOpened || isMyOwnCircle();
+    $('p-own').href = startUrl('opened_on_link');
   }
   function load() {
     return Promise.all([rpc('get_corner_by_token', { p_token: token }), rpc('get_plan_by_token', { p_token: token })]).then(function (r) {
@@ -370,6 +417,7 @@
         : who() + ' can open it whenever they like.';
       $('t-later').textContent = 'Come back to this link to see when ' + who() + ' has opened it.';
       $('t-remove').disabled = false; $('t-remove').textContent = 'remove my message';
+      offerEmail();
       show('sent');
       load().catch(function () {});   // so the calendar and the weeks side by side are fresh
     }).catch(function (e) {
@@ -384,6 +432,44 @@
     }).then(function () {
       $('n-send').disabled = false; $('n-redo').disabled = false; $('n-send').textContent = 'Send';
     });
+  }
+
+  // ---------- "tell me when they open it" (only once Nopa can send email) ----------
+  function checkEmailReady() {
+    if (emailReady !== null) return Promise.resolve(emailReady);
+    return rpc('opened_email_ready', {}).then(function (ok) { emailReady = ok === true; return emailReady; })
+      .catch(function () { return false; });
+  }
+  function offerEmail() {
+    $('t-email').hidden = true; $('t-email-done').hidden = true; $('t-email-oops').hidden = true;
+    $('t-email-ask').textContent = 'Want to hear when ' + who() + ' opens it?';
+    $('t-email-go').disabled = false; $('t-email-go').textContent = 'Tell me';
+    checkEmailReady().then(function (ok) { $('t-email').hidden = !ok; });
+  }
+  function askEmail() {
+    var email = $('t-email-input').value.trim();
+    $('t-email-oops').hidden = true;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      $('t-email-oops').textContent = 'That email address doesn\'t look right.'; $('t-email-oops').hidden = false; return;
+    }
+    $('t-email-go').disabled = true; $('t-email-go').textContent = 'One moment…';
+    rpc('ask_opened_email', { p_delete_token: lastSent.t, p_email: email }).then(function () {
+      try { localStorage.setItem('nopa.email', email); } catch (e) { /* fine */ }
+      $('t-email').hidden = true;
+      $('t-email-done').textContent = "We'll email you once, when " + who() + ' opens it.';
+      $('t-email-done').hidden = false;
+    }).catch(function () {
+      $('t-email-go').disabled = false; $('t-email-go').textContent = 'Tell me';
+      $('t-email-oops').textContent = "That didn't go through. Try again."; $('t-email-oops').hidden = false;
+    });
+  }
+  function stopEmails() {
+    var url = new URL(location.href); url.searchParams.delete('stop');
+    history.replaceState(null, '', url.toString());
+    return rpc('stop_opened_emails', { p_stop_token: stopToken }).then(function (ok) {
+      $('p-notice').textContent = ok ? "Done. You won't get any more emails from Nopa." : 'There was nothing left to stop: no more emails will come.';
+      $('p-notice').hidden = false;
+    }).catch(function () {});
   }
 
   function init() {
@@ -406,10 +492,14 @@
         return load();
       }).catch(function () { $('t-remove').disabled = false; });
     };
-    $('t-own').href = CONFIG.appUrl || '../app/';
+    $('t-own').href = startUrl('after_sending');
+    $('t-email-go').onclick = askEmail;
+    $('t-feedback').href = (CONFIG.feedbackUrl || '../feedback/') + '?from=sender';
+    try { $('t-email-input').value = localStorage.getItem('nopa.email') || ''; } catch (e) { /* fine */ }
 
     if (!token) { show('notfound'); return; }
     load().then(function () {
+      if (stopToken) stopEmails();
       drawPick(); show('pick');
       rpc('log_link_opened', { p_token: token }).catch(function () {});
     }).catch(function (e) { show(e && e.notFound ? 'notfound' : 'offline'); });

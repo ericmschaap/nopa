@@ -36,8 +36,9 @@ create policy "owners read who they removed" on public.blocked_senders
 
 alter table public.events drop constraint events_kind_check;
 alter table public.events add constraint events_kind_check check (kind in (
-  'circle_created', 'link_opened', 'message_sent_text', 'message_sent_voice', 'message_opened',
-  'message_removed', 'message_hidden', 'sender_removed'
+  'circle_created', 'link_opened', 'message_sent_text', 'message_sent_voice', 'message_opened', 'message_removed',
+  'circle_source', 'message_thanked', 'message_replied', 'opened_email_asked', 'opened_email_sent',
+  'message_hidden', 'sender_removed'
 ));
 
 -- Limits. Per circle: 30 an hour (from 012) and 100 a day. Per browser: 6 an hour, 20 a day.

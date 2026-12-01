@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Share, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Share, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import {
-  deleteCorner, getCornerStreak, hideNote, letBackIn, listNotes, listRemovedSenders, listSessions, newShareToken, removeNote, removeSender,
-  removeSession, setSession, type NoteRow, type RemovedSender,
+  deleteCorner, getCornerStreak, hideNote, letBackIn, listNotes, listRemovedSenders, listReplies, listSessions, newShareToken, removeNote,
+  removeSender, removeSession, setSession, type NoteRow, type RemovedSender, type ReplyRow,
 } from '../lib/api';
 import { config } from '../lib/config';
 import { daysUntil, formatDate, ownLink, shareLink, type Corner } from '../lib/corner';
@@ -30,6 +30,12 @@ function appUrl(): string {
   return '';
 }
 
+/** The feedback page on the website (013), next to the sender page. */
+function feedbackUrl(): string {
+  if (config.feedbackUrl) return config.feedbackUrl;
+  try { return new URL('../feedback/?from=athlete', config.supporterUrl.replace(/\/?$/, '/')).toString(); } catch { return ''; }
+}
+
 export function CornerScreen(props: {
   corner: Corner;
   /** Show a way back to the list (there is more than one goal). */
@@ -47,6 +53,7 @@ export function CornerScreen(props: {
   const [sessions, setSessions] = useState<PlanSession[] | null>(null);
   const [allNotes, setNotes] = useState<NoteRow[]>([]);
   const [removed, setRemoved] = useState<RemovedSender[]>([]);
+  const [replies, setReplies] = useState<Record<string, ReplyRow>>({});
   // Hidden messages are left out of Today, the calendar and the counts.
   const notes = allNotes.filter((n) => !n.hidden_at);
   const hidden = allNotes.filter((n) => n.hidden_at);
@@ -73,6 +80,8 @@ export function CornerScreen(props: {
       setSessions(plan);
       setStreak(shared);
       setRemoved(out);
+      const back = await listReplies(list.filter((n) => n.heard_at).map((n) => n.id)).catch(() => []);
+      setReplies(Object.fromEntries(back.map((r) => [r.note_id, r])));
     } catch {
       setLoadError(true);
     }
@@ -163,7 +172,8 @@ export function CornerScreen(props: {
       <View testID="today" style={{ gap: 12 }}>
         <Moment>{todayTitle}</Moment>
         <Body soft testID="waiting">{todayLine}</Body>
-        <Messages notes={[...waitingNow, ...openedToday]} onOpened={opened} onRemove={remove} onHide={hide} onRemoveSender={removeWhoSent} />
+        <Messages notes={[...waitingNow, ...openedToday]} cornerId={corner.id} replies={replies} onReplied={refresh} onOpened={opened} onRemove={remove}
+          onHide={hide} onRemoveSender={removeWhoSent} />
       </View>
 
       <Together streak={streak} />
@@ -185,7 +195,8 @@ export function CornerScreen(props: {
             ) : null}
             {selected < today ? (
               openedOn(notes, selected).length > 0
-                ? <Messages notes={openedOn(notes, selected)} onOpened={opened} onRemove={remove} onHide={hide} onRemoveSender={removeWhoSent} />
+                ? <Messages notes={openedOn(notes, selected)} cornerId={corner.id} replies={replies} onReplied={refresh} onOpened={opened} onRemove={remove}
+                    onHide={hide} onRemoveSender={removeWhoSent} />
                 : <Body soft>A day gone by.</Body>
             ) : null}
             {!session && selected > today ? (
@@ -257,6 +268,7 @@ export function CornerScreen(props: {
       <View style={{ gap: 4 }}>
         <Button label="set your usual week" kind="text" onPress={props.onWeek} />
         <Button label="look for new messages" kind="text" onPress={refresh} />
+        {feedbackUrl() ? <Button label="tell us what would make Nopa better" kind="text" onPress={() => void Linking.openURL(feedbackUrl())} /> : null}
         {ask === 'delete' ? (
           <View style={{ gap: 6, marginTop: 6 }}>
             <Body soft>This deletes {corner.name}, its calendar and every message in it, for good. Your link stops working.</Body>
