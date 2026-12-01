@@ -96,6 +96,10 @@ input::placeholder{color:#B7A8D9}
 #ok{font-weight:500;color:var(--lime)}
 footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:14px}
 footer a{color:inherit}
+.contrast{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--soft);border-radius:28px;padding:8px 24px}
+.contrast>*{padding:16px 0;border-top:1px solid var(--line);font-size:18px}
+.contrast>:nth-child(-n+2){border-top:0;font-size:14px;font-weight:500}
+.contrast strong{font-weight:800;letter-spacing:-.01em}
 @media(max-width:860px){.hero,.split{grid-template-columns:minmax(0,1fr)}.steps,.three{grid-template-columns:minmax(0,1fr)}nav a.l{display:none}}
 @media(max-width:560px){.vs{grid-template-columns:minmax(0,1fr)}.cta .btn{width:100%;justify-content:center}}
 @media(prefers-reduced-motion:no-preference){.note{animation:in .6s both}.note:nth-of-type(2){animation-delay:.15s}@keyframes in{from{opacity:0;transform:translateY(10px)}}}
@@ -130,6 +134,21 @@ footer a{color:inherit}
 </div>
 </div>
 </header>
+
+<section class="band" style="padding-top:0">
+<div class="wrap split">
+<div style="display:grid;gap:20px">
+<h2>Kudos are nice. Your sister’s voice before a long run is better.</h2>
+<p class="lead">Nopa isn’t for sharing results. It’s for the days nobody sees: the early alarm, the rainy Tuesday, the run you almost skipped. The few people who know you best show up for what you’ve committed to, in their own words and voices.</p>
+</div>
+<div class="contrast" aria-label="Sharing results compared with Nopa">
+<span class="muted">Sharing results</span><span class="muted">Nopa</span>
+<span>Afterwards, once it’s done</span><strong>Before, when it counts</strong>
+<span>A tap from anyone</span><strong>A voice from your people</strong>
+<span>About the numbers</span><strong>About showing up</strong>
+</div>
+</div>
+</section>
 
 <section class="band night">
 <div class="wrap">
