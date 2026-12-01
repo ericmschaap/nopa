@@ -216,11 +216,13 @@ footer a{color:inherit}
 <div class="wrap close">
 <h2>Who’s in your circle?</h2>
 <p class="lead" style="color:var(--oncard)">Private beta from March 2027. Leave your email and we’ll send you the app.</p>
-<form id="f"><input id="email" type="email" required autocomplete="email" placeholder="you@example.com" aria-label="Email"><button class="btn" id="go" type="submit">Get early access</button>
+<!-- Early-access sign-up stays closed until privacy.html has a contact address. To open it: remove hidden from #f and delete #soon. -->
+<p id="soon" class="lead" style="color:var(--oncard)"><strong>The list opens here soon.</strong></p>
+<form id="f" hidden><input id="email" type="email" required autocomplete="email" placeholder="you@example.com" aria-label="Email"><button class="btn" id="go" type="submit">Get early access</button>
 <label class="agree"><input id="agree" type="checkbox" required> Email me when the beta opens. I can ask to be removed any time (<a href="privacy.html">privacy</a>).</label></form>
 <p id="ok" hidden>Thanks, you’re on the list. We’ll email you when the beta opens.</p>
 <p id="err" hidden>That didn’t work. Check the address and try again.</p>
-<footer class="muted" style="margin-top:40px"><span>Nopa comes from Noper, Luxembourgish for neighbour.</span><a href="privacy.html">Privacy</a></footer>
+<footer class="muted" style="margin-top:40px"><span>Nopa comes from Noper, Luxembourgish for neighbour.</span></footer>
 </div>
 </section>
 

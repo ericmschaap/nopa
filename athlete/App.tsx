@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, SafeAreaView, ScrollView, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
-import { InstrumentSerif_400Regular } from '@expo-google-fonts/instrument-serif/400Regular';
-import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif/400Regular_Italic';
-import { Jost_400Regular } from '@expo-google-fonts/jost/400Regular';
-import { Jost_500Medium } from '@expo-google-fonts/jost/500Medium';
+import { BricolageGrotesque_400Regular } from '@expo-google-fonts/bricolage-grotesque/400Regular';
+import { BricolageGrotesque_500Medium } from '@expo-google-fonts/bricolage-grotesque/500Medium';
+import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold';
 import { Platform } from 'react-native';
-import { claimCorner, listCorners } from './src/lib/api';
+import { claimCorner, listCorners, recordCircleSource } from './src/lib/api';
+import { arrivalFrom, rememberArrival, takeArrival, webStore, withoutArrival } from './src/lib/source';
 import { isConfigured } from './src/lib/config';
 import type { Corner } from './src/lib/corner';
 import { heardOutbox } from './src/lib/heard';
@@ -49,9 +49,23 @@ async function claimFromLink(): Promise<boolean> {
   try { await claimCorner(own); return true; } catch { return false; }
 }
 
+/** ?from=…&ref=… (013): remember what brought this athlete here, then tidy the address. */
+function noteArrival() {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+  const a = arrivalFrom(window.location.href);
+  if (!a) return;
+  rememberArrival(webStore(), a);
+  window.history.replaceState(null, '', withoutArrival(window.location.href));
+}
+
+/** The sender page on the same site says "This is your circle" to the athlete (013). */
+function rememberOwnLinks(corners: Corner[]) {
+  webStore().set('nopa.mine', JSON.stringify(corners.map((c) => c.share_token)));
+}
+
 export default function App() {
   const t = useTheme();
-  const [fontsReady] = useFonts({ InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic, Jost_400Regular, Jost_500Medium });
+  const [fontsReady] = useFonts({ BricolageGrotesque_400Regular, BricolageGrotesque_500Medium, BricolageGrotesque_800ExtraBold });
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [corners, setCorners] = useState<Corner[]>([]);
   const [screen, setScreen] = useState<Screen>({ name: 'corners' });
@@ -61,6 +75,7 @@ export default function App() {
     setState('loading');
     try {
       addWebAppLinks();
+      noteArrival();
       await ensureSignedIn();
       const hadLink = Platform.OS === 'web' && typeof window !== 'undefined' && window.location.search.includes('own=');
       if (hadLink && !(await claimFromLink())) setClaimFailed(true);
@@ -75,6 +90,7 @@ export default function App() {
   }, []);
 
   useEffect(() => { if (isConfigured) void load(); }, [load]);
+  useEffect(() => { if (state === 'ready') rememberOwnLinks(corners); }, [corners, state]);
 
   let body;
   if (!isConfigured) {
@@ -85,7 +101,7 @@ export default function App() {
       </View>
     );
   } else if (state === 'loading' || !fontsReady) {
-    body = <ActivityIndicator accessibilityLabel="Loading" color={t.sage} style={{ marginTop: 80 }} />;
+    body = <ActivityIndicator accessibilityLabel="Loading" color={t.ink} style={{ marginTop: 80 }} />;
   } else if (state === 'error') {
     body = (
       <View style={{ gap: 12 }}>
@@ -100,7 +116,10 @@ export default function App() {
         first={corners.length === 0}
         onCancel={() => setScreen({ name: 'corners' })}
         onCreated={(corner) => {
-          setCorners((all) => [...all, corner].sort((a, b) => a.finish_date.localeCompare(b.finish_date)));
+          const arrival = takeArrival(webStore());
+          void recordCircleSource(corner.id, arrival.source, arrival.ref);
+          const all = [...corners, corner].sort((a, b) => a.finish_date.localeCompare(b.finish_date));
+          setCorners(all);
           setScreen({ name: 'week', corner, fresh: true });
         }}
       />
@@ -132,10 +151,10 @@ export default function App() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.paper }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.ground }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 24, paddingBottom: 56, maxWidth: 444, width: '100%', alignSelf: 'center', gap: 28 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <Text style={{ fontFamily: fontsReady ? fonts.serifItalic : undefined, fontSize: 26, color: t.ink }}>nopa</Text>
+          <Text style={{ fontFamily: fontsReady ? fonts.display : undefined, fontSize: 30, letterSpacing: -0.9, color: t.ink }}>nopa</Text>
           {state === 'ready' && screen.name === 'corner' && corners.length > 0 ? (
             <Button label="another goal" kind="text" onPress={() => setScreen({ name: 'create' })} style={{ minHeight: 30 }} />
           ) : null}

@@ -1,6 +1,8 @@
 // nopa-cron: called every 15 minutes by pg_cron (see migration 20261130001000).
 //   1. Purge audio of removed messages and uploads never attached to a message.
 //   2. Send the morning nudge on training days with messages waiting.
+//   3. Email senders who asked to hear when their message was opened (once a sending address
+//      exists: Vault nopa_resend_key and nopa_mail_from, see change 013).
 // Uses the service role key, which Supabase provides to edge functions. Callers must send the
 // shared secret in x-nopa-cron. The secret and the VAPID keys come from function secrets when
 // set, otherwise from Vault (nopa_cron_secret, nopa_vapid_public, nopa_vapid_private) through
@@ -9,6 +11,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 import webpush from 'npm:web-push@3.6.7';
 import { bySubscription, nudgeText, type NudgeRow } from './nudge.ts';
+import { openedEmail, type OpenedRow } from './opened.ts';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false },
@@ -79,6 +82,33 @@ async function sendNudges(s: Settings): Promise<number> {
   return sent;
 }
 
+async function sendOpenedEmails(): Promise<number> {
+  const { data: mail, error: mailError } = await db.rpc('nopa_mail_settings');
+  if (mailError) throw mailError;
+  const { resend_key, mail_from } = ((mail as { resend_key: string | null; mail_from: string | null }[] | null) ?? [])[0] ?? {};
+  if (!resend_key || !mail_from) return 0;   // no sending address yet: the sender page doesn't offer it either
+  const links = {
+    senderUrl: Deno.env.get('NOPA_SENDER_URL') ?? 'https://ericmschaap.github.io/nopa/supporter/',
+    appUrl: Deno.env.get('NOPA_APP_URL') ?? 'https://ericmschaap.github.io/nopa/app/',
+  };
+  const { data, error } = await db.rpc('opened_emails_due', {});
+  if (error) throw error;
+  let sent = 0;
+  for (const row of data as OpenedRow[]) {
+    const { subject, text, html } = openedEmail(row, links);
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${resend_key}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ from: mail_from, to: [row.email], subject, text, html }),
+    });
+    if (!res.ok) { console.error('opened email failed', res.status, await res.text()); continue; }
+    const { error: doneError } = await db.rpc('opened_email_sent', { p_note_id: row.note_id });
+    if (doneError) throw doneError;
+    sent++;
+  }
+  return sent;
+}
+
 Deno.serve(async (req) => {
   let s: Settings;
   try { s = await settings(); } catch (e) { return new Response((e as Error).message, { status: 500 }); }
@@ -86,5 +116,6 @@ Deno.serve(async (req) => {
   const result: Record<string, number | string> = {};
   try { result.purged = await purgeAudio(); } catch (e) { result.purgeError = (e as Error).message; }
   try { result.nudged = await sendNudges(s); } catch (e) { result.nudgeError = (e as Error).message; }
+  try { result.emailed = await sendOpenedEmails(); } catch (e) { result.emailError = (e as Error).message; }
   return Response.json(result);
 });

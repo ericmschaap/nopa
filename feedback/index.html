@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Make Nopa better</title>
+<meta name="description" content="Tell us what would make Nopa better, and which ideas you'd use.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,800&display=swap">
+<meta name="theme-color" content="#C9B6FF">
+<link rel="stylesheet" href="../supporter/tokens.css">
+<style>
+  /* Colours, font and radii come from tokens.css (generated from design/tokens.mjs): the L1 identity. */
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; background: var(--ground); color: var(--ink); font: 400 17px/1.5 var(--font);
+    padding-block: 20px 56px;
+    padding-left: max(22px, env(safe-area-inset-left, 0px));
+    padding-right: max(22px, env(safe-area-inset-right, 0px));
+  }
+  main { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+  .top b { font: 800 1.6rem/1 var(--font); letter-spacing: -.025em; }
+  .top a { color: inherit; text-decoration: none; }
+  h1 { font: 800 2.5rem/1.05 var(--font); letter-spacing: -.025em; margin: 0; text-wrap: balance; }
+  h2 { font: 800 1.6rem/1.15 var(--font); letter-spacing: -.025em; margin: 0; }
+  p { margin: 0; }
+  .soft { color: var(--muted); }
+  .group { display: flex; flex-direction: column; gap: 10px; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .btn { display: block; width: 100%; min-height: 54px; padding: 12px 22px; text-align: center; border: 2px solid var(--ink); border-radius: var(--radius-pill); font-weight: 500; }
+  .btn.main { background: var(--action); color: var(--on-action); border-color: var(--action); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .roles { display: flex; flex-wrap: wrap; gap: 8px; }
+  .roles button { min-height: 44px; padding: 8px 16px; border: 2px solid var(--ink); border-radius: var(--radius-pill); }
+  .roles button[aria-pressed="true"] { background: var(--ink); color: var(--ground); }
+  label { display: block; color: var(--muted); font-size: .95rem; margin-bottom: 6px; }
+  input, textarea { font: inherit; color: var(--ink); width: 100%; background: var(--soft); border: 0; border-radius: var(--radius-field); padding: 12px 16px; min-height: 50px; }
+  textarea { min-height: 140px; resize: vertical; }
+  ::placeholder { color: var(--muted); opacity: .7; }
+  .oops { color: var(--alert); }
+  .card { background: var(--card); color: var(--on-card); border-radius: var(--radius-card); padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .ideas { display: flex; flex-direction: column; gap: 10px; }
+  .idea { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 8px; border-bottom: 1px solid color-mix(in srgb, var(--on-card) 20%, transparent); }
+  .idea:last-child { border-bottom: 0; }
+  .idea button { flex: none; min-height: 44px; padding: 8px 14px; border: 2px solid var(--on-card); border-radius: var(--radius-pill); font-weight: 500; }
+  .idea button[aria-pressed="true"] { background: var(--action); color: var(--on-action); border-color: var(--action); }
+  .foot { color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><a href="../"><b>nopa</b></a></div>
+
+  <section class="group" id="f-form">
+    <h1>What would make Nopa better?</h1>
+    <p class="soft">Anything: something that got in your way, something you missed, an idea. We read every one.</p>
+    <div class="roles" role="group" aria-label="Who you are">
+      <button type="button" data-role="athlete" aria-pressed="false">I'm working towards a goal</button>
+      <button type="button" data-role="sender" aria-pressed="false">I sent someone a message</button>
+      <button type="button" data-role="other" aria-pressed="false">Just curious</button>
+    </div>
+    <div><label for="f-body">Your thoughts</label><textarea id="f-body" maxlength="2000"></textarea></div>
+    <div><label for="f-email">Your email, if you'd like an answer (optional)</label><input type="email" id="f-email" maxlength="200" autocomplete="email"></div>
+    <p class="oops" id="f-oops" role="alert" hidden></p>
+    <button class="btn main" id="f-send">Send</button>
+  </section>
+
+  <section class="group" id="f-thanks" hidden>
+    <h1>Thank you</h1>
+    <p>That helps. If you left your email, we'll answer.</p>
+  </section>
+
+  <section class="card">
+    <h2>What might come next</h2>
+    <p style="opacity:.8">Tap the ones you'd use. It helps us choose.</p>
+    <div class="ideas" id="f-ideas"></div>
+  </section>
+
+  <p class="foot">Stored in the EU. Your email is only used to answer you, and never shared.</p>
+</main>
+<script src="../supporter/config.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CONFIG = window.NOPA_CONFIG || {};
+  // Short ids are what is counted; the words can change without losing the votes.
+  var IDEAS = [
+    ['in-session', 'Messages that play during the run itself, over your music'],
+    ['finish-recap', 'A recap for the whole circle on finish day'],
+    ['app-stores', 'Nopa in the App Store and Google Play'],
+    ['training-sync', 'Your training days straight from your watch or training calendar'],
+    ['circle-reminder', 'A gentle reminder for your people before a big day'],
+  ];
+  var $ = function (id) { return document.getElementById(id); };
+  var role = null;
+
+  function rpc(name, args) {
+    return fetch(CONFIG.supabaseUrl + '/rest/v1/rpc/' + name, {
+      method: 'POST',
+      headers: { apikey: CONFIG.supabaseAnonKey, Authorization: 'Bearer ' + CONFIG.supabaseAnonKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+    }).then(function (res) { if (!res.ok) throw new Error('failed'); });
+  }
+  function voted() { try { return JSON.parse(localStorage.getItem('nopa.votes') || '[]'); } catch (e) { return []; } }
+  function saveVoted(list) { try { localStorage.setItem('nopa.votes', JSON.stringify(list)); } catch (e) { /* fine */ } }
+
+  function setRole(r) {
+    role = r;
+    document.querySelectorAll('[data-role]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-role') === r)); });
+  }
+  document.querySelectorAll('[data-role]').forEach(function (b) { b.onclick = function () { setRole(b.getAttribute('data-role')); }; });
+  var from = new URLSearchParams(location.search).get('from');
+  if (from === 'athlete' || from === 'sender') setRole(from);
+
+  function oops(msg) { $('f-oops').textContent = msg; $('f-oops').hidden = false; }
+  $('f-send').onclick = function () {
+    var body = $('f-body').value.trim(), email = $('f-email').value.trim();
+    $('f-oops').hidden = true;
+    if (!body) { oops('Write a few words first.'); $('f-body').focus(); return; }
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { oops("That email address doesn't look right."); return; }
+    $('f-send').disabled = true; $('f-send').textContent = 'Sending…';
+    rpc('leave_feedback', { p_role: role || 'other', p_body: body, p_email: email || null }).then(function () {
+      $('f-form').hidden = true; $('f-thanks').hidden = false; window.scrollTo(0, 0);
+    }).catch(function () {
+      oops("That didn't go through. Check your connection and try again.");
+      $('f-send').disabled = false; $('f-send').textContent = 'Send';
+    });
+  };
+
+  var box = $('f-ideas'), mine = voted();
+  IDEAS.forEach(function (idea) {
+    var row = document.createElement('div'); row.className = 'idea';
+    var text = document.createElement('span'); text.textContent = idea[1];
+    var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-idea', idea[0]);
+    var on = mine.indexOf(idea[0]) >= 0;
+    b.setAttribute('aria-pressed', String(on)); b.textContent = on ? "You'd use this" : "I'd use this"; b.disabled = on;
+    b.onclick = function () {
+      b.disabled = true;
+      rpc('vote_roadmap', { p_item: idea[0] }).then(function () {
+        saveVoted(voted().concat([idea[0]]));
+        b.setAttribute('aria-pressed', 'true'); b.textContent = "You'd use this";
+      }).catch(function () { b.disabled = false; });
+    };
+    row.appendChild(text); row.appendChild(b); box.appendChild(row);
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Share, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Share, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import {
-  deleteCorner, getCornerStreak, listNotes, listSessions, newShareToken, removeNote, removeSession, setSession, type NoteRow,
+  deleteCorner, getCornerStreak, listNotes, listReplies, listSessions, newShareToken, removeNote, removeSession, setSession, type NoteRow, type ReplyRow,
 } from '../lib/api';
 import { config } from '../lib/config';
 import { daysUntil, formatDate, ownLink, shareLink, type Corner } from '../lib/corner';
@@ -28,6 +28,12 @@ function appUrl(): string {
   return '';
 }
 
+/** The feedback page on the website (013), next to the sender page. */
+function feedbackUrl(): string {
+  if (config.feedbackUrl) return config.feedbackUrl;
+  try { return new URL('../feedback/?from=athlete', config.supporterUrl.replace(/\/?$/, '/')).toString(); } catch { return ''; }
+}
+
 export function CornerScreen(props: {
   corner: Corner;
   /** Show a way back to the list (there is more than one goal). */
@@ -44,6 +50,7 @@ export function CornerScreen(props: {
 
   const [sessions, setSessions] = useState<PlanSession[] | null>(null);
   const [notes, setNotes] = useState<NoteRow[]>([]);
+  const [replies, setReplies] = useState<Record<string, ReplyRow>>({});
   const [streak, setStreak] = useState<Streak | null>(null);
   const [selected, setSelected] = useState<string>(today);
   const [loadError, setLoadError] = useState(false);
@@ -63,6 +70,8 @@ export function CornerScreen(props: {
       setNotes(list.map((n) => (n.heard_at === null && pending.includes(n.id) ? { ...n, heard_at: new Date().toISOString() } : n)));
       setSessions(plan);
       setStreak(shared);
+      const back = await listReplies(list.filter((n) => n.heard_at).map((n) => n.id)).catch(() => []);
+      setReplies(Object.fromEntries(back.map((r) => [r.note_id, r])));
     } catch {
       setLoadError(true);
     }
@@ -79,7 +88,7 @@ export function CornerScreen(props: {
       </View>
     );
   }
-  if (sessions === null || streak === null) return <ActivityIndicator accessibilityLabel="Loading" color={t.sage} style={{ marginTop: 80 }} />;
+  if (sessions === null || streak === null) return <ActivityIndicator accessibilityLabel="Loading" color={t.ink} style={{ marginTop: 80 }} />;
 
   const todaySession = sessions.find((s) => s.day === today) ?? null;
   const waitingNow = openNow(sessions, notes, today);
@@ -143,7 +152,7 @@ export function CornerScreen(props: {
       <View testID="today" style={{ gap: 12 }}>
         <Moment>{todayTitle}</Moment>
         <Body soft testID="waiting">{todayLine}</Body>
-        <Messages notes={[...waitingNow, ...openedToday]} onOpened={opened} onRemove={remove} />
+        <Messages notes={[...waitingNow, ...openedToday]} cornerId={corner.id} replies={replies} onReplied={refresh} onOpened={opened} onRemove={remove} />
       </View>
 
       <Together streak={streak} />
@@ -165,7 +174,7 @@ export function CornerScreen(props: {
             ) : null}
             {selected < today ? (
               openedOn(notes, selected).length > 0
-                ? <Messages notes={openedOn(notes, selected)} onOpened={opened} onRemove={remove} />
+                ? <Messages notes={openedOn(notes, selected)} cornerId={corner.id} replies={replies} onReplied={refresh} onOpened={opened} onRemove={remove} />
                 : <Body soft>A day gone by.</Body>
             ) : null}
             {!session && selected > today ? (
@@ -187,7 +196,7 @@ export function CornerScreen(props: {
         <Moment>Your circle</Moment>
         <Body soft>Send this link to the people close to you, in your group chat or one by one. They pick a training day and leave a few words or a voice message. No app, no account.</Body>
         <Button label={copied === 'share' ? 'Link copied' : 'Send your link'} kind="main" onPress={share} />
-        <Text testID="share-link" selectable style={{ fontFamily: fonts.sans, fontSize: 14, color: t.pencil, textAlign: 'center' }}>{link}</Text>
+        <Text testID="share-link" selectable style={{ fontFamily: fonts.text, fontSize: 14, color: t.muted, textAlign: 'center' }}>{link}</Text>
         {ask === 'new-link' ? (
           <View style={{ gap: 6 }}>
             <Body soft>The old link stops working at once. Only people you send the new one to can leave messages.</Body>
@@ -231,6 +240,7 @@ export function CornerScreen(props: {
       <View style={{ gap: 4 }}>
         <Button label="set your usual week" kind="text" onPress={props.onWeek} />
         <Button label="look for new messages" kind="text" onPress={refresh} />
+        {feedbackUrl() ? <Button label="tell us what would make Nopa better" kind="text" onPress={() => void Linking.openURL(feedbackUrl())} /> : null}
         {ask === 'delete' ? (
           <View style={{ gap: 6, marginTop: 6 }}>
             <Body soft>This deletes {corner.name}, its calendar and every message in it, for good. Your link stops working.</Body>

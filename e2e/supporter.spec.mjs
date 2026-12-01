@@ -190,14 +190,15 @@ test('recording R7: writing is the default; a written message is stored with no 
   expect([note.kind, note.body, note.audio_path, note.session_id]).toEqual(['text', 'Go well tomorrow, I am cheering from here.', null, hard.id]);
 });
 
-test('recording R3: no contact is asked for any more', async ({ page }) => {
+test('recording R3: no contact is asked before sending; after, only once Nopa can send email (013)', async ({ page }) => {
   await page.goto(link(corner.share_token));
   await openMessage(page);
   await page.getByLabel('Your message').fill('Hi');
   await page.getByLabel('Your first name').fill('Ben');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
-  await expect(page.getByText(/email|phone/i)).toHaveCount(0);
+  await expect(page.getByText(/email|phone/i).filter({ visible: true })).toHaveCount(0);
+  await expect(page.locator('#t-email')).toBeHidden();
 });
 
 test('recording R9 + R10: the sender sees when it was opened, and can remove it', async ({ page }) => {
