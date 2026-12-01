@@ -8,7 +8,10 @@ Status: built in change 009. Server: `sessions`, `set_usual_week`, `set_session`
 page: `supporter/app.js`. Verified by `plan.test.ts`, `e2e/db.test.mjs`,
 `e2e/athlete-corners.spec.mjs`, `e2e/supporter.spec.mjs`.
 
-Not built: importing a plan from Garmin, Polar, a calendar or a file.
+Bringing in a plan from a calendar link or file: change 015 (`import_plan` in
+`supabase/migrations/*plan_import.sql`, edge function `plan-import`, `athlete/src/lib/planImport.ts`,
+`ImportScreen.tsx`; verified by `planImport.test.ts`, `address.test.ts`, `e2e/db.test.mjs`).
+Not built: a live calendar subscription, or Garmin's own API.
 
 ## Requirements
 
@@ -85,3 +88,38 @@ supporter cannot pick them or days in the past.
 - GIVEN the athlete's calendar
   WHEN messages were left for a day now past, or for "any time"
   THEN their dots sit on the next training day.
+
+### R6 — A plan can be brought in from a calendar
+The system SHALL let the athlete bring in a plan once from a calendar link or `.ics` file in
+one tap, SHALL replace the plan from today to the finish day with the training days it finds,
+quietly guessing each one's kind and length (the athlete can change any day afterwards, as in
+R2), and SHALL save only the day, kind and minutes of each session. It SHALL NOT keep the link
+or the event titles.
+
+- GIVEN a calendar with "Long run 18 km" on Sunday lasting 1 h 50 and "Threshold 5×5" on Tuesday
+  WHEN the athlete brings it in
+  THEN Sunday is a long one of 110 minutes and Tuesday a hard one.
+
+- GIVEN a calendar event "Rest day" on Friday
+  WHEN the athlete brings it in
+  THEN Friday is not a training day.
+
+- GIVEN two events on the same Saturday, 30 and 60 minutes
+  WHEN the athlete brings it in
+  THEN Saturday has one session of 60 minutes.
+
+- GIVEN events after the finish day
+  WHEN the athlete brings it in
+  THEN none of them is planned.
+
+- GIVEN a calendar with meetings and dinners as well as two runs
+  WHEN the athlete brings it in
+  THEN only the two runs become training days.
+
+- GIVEN a message left for Wednesday and an imported plan with no Wednesday session
+  WHEN the athlete brings it in
+  THEN the message becomes an "any time" message, and messages on days that stay stay there.
+
+- GIVEN a link that cannot be read or holds no events in range
+  WHEN the athlete brings it in
+  THEN nothing changes and they are told in one line, with the usual week still available.

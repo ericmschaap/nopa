@@ -434,3 +434,6 @@ verify_jwt = false
 
 [functions.nopa-reply]
 verify_jwt = false
+
+[functions.plan-import]
+verify_jwt = true

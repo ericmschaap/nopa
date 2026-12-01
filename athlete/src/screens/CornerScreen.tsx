@@ -39,6 +39,7 @@ export function CornerScreen(props: {
   /** Show a way back to the list (there is more than one goal). */
   onBack: (() => void) | null;
   onWeek: () => void;
+  onImport: () => void;
   onChanged: (corner: Corner) => void;
   onDeleted: () => void;
 }) {
@@ -239,6 +240,7 @@ export function CornerScreen(props: {
       <Rule />
       <View style={{ gap: 4 }}>
         <Button label="set your usual week" kind="text" onPress={props.onWeek} />
+        <Button label="bring in your plan from a calendar" kind="text" onPress={props.onImport} />
         <Button label="look for new messages" kind="text" onPress={refresh} />
         {feedbackUrl() ? <Button label="tell us what would make Nopa better" kind="text" onPress={() => void Linking.openURL(feedbackUrl())} /> : null}
         {ask === 'delete' ? (

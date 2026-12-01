@@ -8,3 +8,6 @@ The `service_role` key is only ever used here, provided by Supabase, never in cl
   Until both exist, nothing is emailed and the sender page does not offer it.
 - `nopa-reply`: gives a sender's browser a 10-minute link to the athlete's voice reply, in
   exchange for the token only that browser holds.
+- `plan-import`: fetches a calendar link once for a signed-in athlete and returns its text, so
+  the app can bring in a plan (change 015). Public https hosts only, 10 s, 2 MB. Keeps and logs
+  nothing. Needs a signed-in caller (`verify_jwt = true`).

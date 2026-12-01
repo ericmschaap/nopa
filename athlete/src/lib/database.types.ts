@@ -37,20 +37,6 @@ export type Database = {
                   Relationships: [
                     
                   ]
-                },"early_access": {
-                  Row: {
-                    "consented_at": string,"email": string,"source": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "consented_at"?: string,"email": string,"source"?: string
-                  }
-                  Update: {
-                    "consented_at"?: string,"email"?: string,"source"?: string
-                  }
-                  Relationships: [
-                    
-                  ]
                 },"corners": {
                   Row: {
                     "athlete_name": string,"created_at": string,"finish_date": string,"id": string,"name": string,"owner_id": string,"owner_token": string,"share_token": string
@@ -61,6 +47,20 @@ export type Database = {
                   }
                   Update: {
                     "athlete_name"?: string,"created_at"?: string,"finish_date"?: string,"id"?: string,"name"?: string,"owner_id"?: string,"owner_token"?: string,"share_token"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"early_access": {
+                  Row: {
+                    "consented_at": string,"email": string,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "consented_at"?: string,"email": string,"source"?: string
+                  }
+                  Update: {
+                    "consented_at"?: string,"email"?: string,"source"?: string
                   }
                   Relationships: [
                     
@@ -241,9 +241,7 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "join_early_access":
-{ Args: { "p_email": string,"p_source"?: string }; Returns: undefined
-                           },"add_note_contact":
+            "add_note_contact":
 { Args: { "p_contact": string,"p_note_id": string }; Returns: undefined
                            },
 "ask_opened_email":
@@ -292,6 +290,12 @@ isOneToOne: false
 { Args: { "p_token": string }; Returns: {
               "day": string,"id": string,"kind": string,"messages": number,"minutes": number
             }[]
+                           },
+"import_plan":
+{ Args: { "p_corner_id": string,"p_from": string,"p_sessions": Json }; Returns: number
+                           },
+"join_early_access":
+{ Args: { "p_email": string,"p_source"?: string }; Returns: undefined
                            },
 "leave_feedback":
 { Args: { "p_body": string,"p_email"?: string,"p_role": string }; Returns: undefined
