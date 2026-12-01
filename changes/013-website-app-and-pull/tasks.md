@@ -25,5 +25,5 @@ Built in one PR (#25, closes #24), like 012. Each line points at the tests that 
       offer then appears by itself
 - [ ] Figma frames for the reply on a card, the thank-you screen and the feedback page (once the
       Starter plan's limit allows)
-- [ ] Notion decisions log: new personal data (sender email, replies, feedback)
+- [x] Notion decisions log: roles, the pull, new personal data (1 Dec 2026)
 - [ ] Archive this change once live
