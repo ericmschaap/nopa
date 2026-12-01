@@ -10,5 +10,6 @@ Issues are created once Eric agrees the proposal (spec issue linked in the PR).
 - [ ] Optional sender email and the one-time "opened" note (edge function, provider in the EU,
       "stop these" link) — needs the domain decision
 - [ ] Feedback and roadmap page on the website — migration on the early-access pattern, tests
-- [ ] Figma frames for the thank-you screen, reply on a card, opened email, feedback page (in L1)
+- [ ] Figma frames for the thank-you screen, reply on a card, opened email, feedback page (in L1);
+      every new page uses the shared tokens from `design/tokens.mjs` (PR #23)
 - [ ] Merge spec deltas, update `product.md`, decisions log, archive
