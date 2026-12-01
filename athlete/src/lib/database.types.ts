@@ -37,6 +37,20 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"early_access": {
+                  Row: {
+                    "consented_at": string,"email": string,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "consented_at"?: string,"email": string,"source"?: string
+                  }
+                  Update: {
+                    "consented_at"?: string,"email"?: string,"source"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"corners": {
                   Row: {
                     "athlete_name": string,"created_at": string,"finish_date": string,"id": string,"name": string,"owner_id": string,"owner_token": string,"share_token": string
@@ -227,7 +241,9 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "add_note_contact":
+            "join_early_access":
+{ Args: { "p_email": string,"p_source"?: string }; Returns: undefined
+                           },"add_note_contact":
 { Args: { "p_contact": string,"p_note_id": string }; Returns: undefined
                            },
 "ask_opened_email":
