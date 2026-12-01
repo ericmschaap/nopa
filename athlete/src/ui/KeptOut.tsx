@@ -48,3 +48,39 @@ export function KeptOut(props: {
     </View>
   );
 }
+
+const WHY: Record<NonNullable<NoteRow['held_reason']>, string> = {
+  link: 'it has a link in it',
+  contact: 'it has a phone number or email address in it',
+  gibberish: 'it looks like spam',
+  words: 'it has words you may not want to read',
+};
+
+/**
+ * Messages simple rules held back. Nothing is shown until the athlete chooses; the sender is
+ * not told.
+ */
+export function Held(props: {
+  held: NoteRow[];
+  busy: boolean;
+  onShow: (note: NoteRow) => void;
+  onRemove: (note: NoteRow) => void;
+  onRemoveSender: (note: NoteRow) => void;
+}) {
+  const t = useTheme();
+  if (props.held.length === 0) return null;
+  return (
+    <View testID="held" style={{ gap: 6 }}>
+      {props.held.map((n) => (
+        <View key={n.id} testID={`held-${n.id}`} style={{ borderTopWidth: 1, borderTopColor: t.line, paddingTop: 10, gap: 2 }}>
+          <Body soft>A message from {n.sender_name} is waiting for you to decide: {WHY[n.held_reason!]}.</Body>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, justifyContent: 'center' }}>
+            <Button label="show it" kind="text" disabled={props.busy} onPress={() => props.onShow(n)} />
+            <Button label="remove it" kind="text" disabled={props.busy} onPress={() => props.onRemove(n)} />
+            <Button label={`remove ${n.sender_name}`} kind="text" disabled={props.busy} onPress={() => props.onRemoveSender(n)} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}

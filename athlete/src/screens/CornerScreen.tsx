@@ -3,7 +3,7 @@ import { ActivityIndicator, Linking, Platform, Share, Text, View } from 'react-n
 import * as Clipboard from 'expo-clipboard';
 import {
   deleteCorner, getCornerStreak, hideNote, letBackIn, listNotes, listRemovedSenders, listReplies, listSessions, newShareToken, removeNote,
-  removeSender, removeSession, setSession, type NoteRow, type RemovedSender, type ReplyRow,
+  releaseNote, removeSender, removeSession, setSession, type NoteRow, type RemovedSender, type ReplyRow,
 } from '../lib/api';
 import { config } from '../lib/config';
 import { daysUntil, formatDate, ownLink, shareLink, type Corner } from '../lib/corner';
@@ -16,7 +16,7 @@ import { nudgeState, turnNudgeOff, turnNudgeOn, type NudgeState } from '../lib/p
 import type { Streak } from '../lib/streak';
 import { Calendar, type CalendarDay } from '../ui/Calendar';
 import { Body, Button, Moment, Oops, Rule, Title } from '../ui/kit';
-import { KeptOut } from '../ui/KeptOut';
+import { Held, KeptOut } from '../ui/KeptOut';
 import { Messages } from '../ui/Messages';
 import { Together } from '../ui/Together';
 import { fonts, useTheme } from '../ui/theme';
@@ -54,9 +54,10 @@ export function CornerScreen(props: {
   const [allNotes, setNotes] = useState<NoteRow[]>([]);
   const [removed, setRemoved] = useState<RemovedSender[]>([]);
   const [replies, setReplies] = useState<Record<string, ReplyRow>>({});
-  // Hidden messages are left out of Today, the calendar and the counts.
-  const notes = allNotes.filter((n) => !n.hidden_at);
+  // Hidden and held messages are left out of Today, the calendar and the counts.
+  const notes = allNotes.filter((n) => !n.hidden_at && !n.held_reason);
   const hidden = allNotes.filter((n) => n.hidden_at);
+  const held = allNotes.filter((n) => n.held_reason && !n.hidden_at);
   const [streak, setStreak] = useState<Streak | null>(null);
   const [selected, setSelected] = useState<string>(today);
   const [loadError, setLoadError] = useState(false);
@@ -172,6 +173,10 @@ export function CornerScreen(props: {
       <View testID="today" style={{ gap: 12 }}>
         <Moment>{todayTitle}</Moment>
         <Body soft testID="waiting">{todayLine}</Body>
+        <Held held={held} busy={busy}
+          onShow={(n) => act(async () => { await releaseNote(n.id); setNotes((all) => all.map((x) => (x.id === n.id ? { ...x, held_reason: null } : x))); }, saveError)}
+          onRemove={(n) => act(() => remove(n), saveError)}
+          onRemoveSender={(n) => act(() => removeWhoSent(n), saveError)} />
         <Messages notes={[...waitingNow, ...openedToday]} cornerId={corner.id} replies={replies} onReplied={refresh} onOpened={opened} onRemove={remove}
           onHide={hide} onRemoveSender={removeWhoSent} />
       </View>

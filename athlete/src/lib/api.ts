@@ -37,6 +37,8 @@ export type NoteRow = {
   heard_at: string | null;
   /** When the athlete hid it; hidden messages stay out of Today until brought back. */
   hidden_at: string | null;
+  /** Why simple rules held it back for the athlete to decide; null when it went straight through. */
+  held_reason: 'link' | 'contact' | 'gibberish' | 'words' | null;
   /** When the athlete sent a heart back (013). */
   thanked_at: string | null;
 };
@@ -57,7 +59,7 @@ export type RemovedSender = { id: string; sender_name: string; blocked_at: strin
 export async function listNotes(cornerId: string): Promise<NoteRow[]> {
   const { data, error } = await supabase
     .from('notes')
-    .select('id, session_id, sender_name, kind, body, audio_path, duration_ms, created_at, heard_at, thanked_at, hidden_at')
+    .select('id, session_id, sender_name, kind, body, audio_path, duration_ms, created_at, heard_at, thanked_at, hidden_at, held_reason')
     .eq('corner_id', cornerId)
     .order('created_at');
   if (error) throw error;
@@ -108,6 +110,12 @@ export async function setUsualWeek(cornerId: string, week: UsualWeek, from: stri
 /** Take a message out of the circle (and its audio out of storage). */
 export async function removeNote(noteId: string): Promise<void> {
   const { error } = await supabase.rpc('remove_note', { p_note_id: noteId });
+  if (error) throw error;
+}
+
+/** Let a held message through to Today. */
+export async function releaseNote(noteId: string): Promise<void> {
+  const { error } = await supabase.rpc('release_note', { p_note_id: noteId });
   if (error) throw error;
 }
 

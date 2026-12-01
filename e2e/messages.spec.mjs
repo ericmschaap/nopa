@@ -160,3 +160,15 @@ test('"your own link" opens the goal in another browser', async ({ page, browser
   expect(new URL(p2.url()).searchParams.get('own')).toBeNull();
   await other.close();
 });
+
+test('message-safety R4: a message with a link is held for the athlete to decide, then shown', async ({ page }) => {
+  const { corner } = await athleteWithCorner(page, { plan: [[0, 'easy', 30]] });
+  const sent = await sendText(corner, 'Spammy', 'Cheap watches at www.example-shop.com');
+  await refresh(page);
+  await expect(page.getByTestId(/^card-/)).toHaveCount(0);
+  await expect(page.getByTestId(`held-${sent.id}`)).toContainText('A message from Spammy is waiting for you to decide: it has a link in it.');
+  await expect(page.getByText('Cheap watches')).toHaveCount(0);
+  await page.getByTestId(`held-${sent.id}`).getByRole('button', { name: 'show it' }).click();
+  await expect(page.getByTestId(`card-${sent.id}`)).toBeVisible();
+  await expect.poll(async () => (await getNote(sent.id)).held_reason).toBeNull();
+});

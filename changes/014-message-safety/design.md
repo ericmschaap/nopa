@@ -1,6 +1,9 @@
 # 014 — Design: automatic screening of messages (layer 4)
 
-Status: **proposal for Eric.** Nothing here is built, bought or deployed. Layers 1 to 3 (hide,
+Status: **step 1 built (rules, held for the athlete); steps 2–3 being tested locally** on a
+made-up test set before anything is deployed (Eric, 1 Dec 2026: abuse and spam first, no paid
+server for now, test locally first). See [`screening/`](../../screening/README.md). Nothing is
+bought or deployed. Layers 1 to 3 (hide,
 remove a sender, new link, limits) are built in this change and do not depend on it.
 
 ## The question
@@ -144,3 +147,20 @@ prompt against it; keep the set in the repo (synthetic, no real people's message
 `notes.screening text not null default 'shown' check (screening in ('pending','shown','held'))`,
 `notes.screening_reason text`, `notes.screened_at timestamptz`, `notes.screening_model text`.
 Held messages reuse the "Kept out" list from layer 1 with *show it* instead of *bring back*.
+
+## Where it would run, free (added 1 Dec 2026)
+
+Eric asked whether a server is needed at all. For testing: no, `screening/eval.py` runs on a
+laptop. For live use, the free options checked on 1 Dec 2026:
+
+| Option | EU data | Catch |
+| --- | --- | --- |
+| Rules in Postgres (built) | yes | text only, narrow |
+| Oracle Cloud Always Free, Frankfurt home region | yes | 2 OCPU / 12 GB since June 2026; card at sign-up; idle VMs can be reclaimed |
+| Cloudflare Workers AI free tier (10,000 neurons/day ≈ 4 h of Whisper) | not guaranteed | fine for made-up data only |
+| In the athlete's app (transformers.js) | yes, never leaves the phone | 100+ MB download, mostly English-only small models |
+| Supabase built-in AI | yes | only a small English embedding model |
+
+Recommendation: rules now; then, if the local results meet the targets, the classifier and
+Whisper on Oracle's free VM in Frankfurt, failing open (shown after an hour) if it is gone.
+Hetzner (~€9/month) only with Eric's OK.

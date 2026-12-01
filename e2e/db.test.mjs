@@ -939,3 +939,79 @@ describe('013 feedback: anyone writes, nobody reads through the API', () => {
     }
   });
 });
+
+describe('message-safety: simple rules hold a message for the athlete (R4)', () => {
+  const as = (a) => ({ token: a.token });
+  const plan = async (corner) => (await rpc('get_plan_by_token', { p_token: corner.share_token })).json;
+
+  test('R4: links, contact details and clear insults are held, with a reason; sports talk passes', async () => {
+    const corner = await seedCorner(await newAthlete());
+    const cases = [
+      ['Kill it today, smash that long run!', null],
+      ['Never give up, you got this', null],
+      ['Hau rein! Viel Erfolg beim Lauf am 13.06.2027', null],
+      ['Allez, éclate-toi ! Je suis crevé rien qu’à te regarder', null],
+      ['Maak ze af vandaag!', null],
+      ['Cheap watches at www.example-shop.com', 'link'],
+      ['Call me on +352 621 123 456', 'contact'],
+      ['write to me: someone@example.org', 'contact'],
+      ['You are a worthless loser, nobody likes you', 'words'],
+      ['Du bist eine Fotze', 'words'],
+      ['espèce de connard', 'words'],
+    ];
+    for (const [body, reason] of cases) {
+      const sent = await sendText(corner, 'Anna', body);
+      assert.equal((await getNote(sent.id)).held_reason, reason, body);
+    }
+  });
+
+  test('R4: an abusive sender name holds the message too', async () => {
+    const corner = await seedCorner(await newAthlete());
+    const sent = await sendText(corner, 'Fettsau', 'hi');
+    assert.equal((await getNote(sent.id)).held_reason, 'words');
+  });
+
+  test('R4: a held message still counts on the link (the sender learns nothing) but makes no nudge', async () => {
+    const a = await newAthlete();
+    const corner = await seedCorner(a);
+    const s = await seedSession(corner, 1);
+    await sendText(corner, 'Anna', 'see www.spam.xyz', { sessionId: s.id });
+    assert.equal((await plan(corner))[0].messages, 1);
+    const due = sql(`select count(*) from public.nudges_due(now() + interval '1 day') where goal = '${corner.name}'`);
+    assert.equal(due, '0');
+  });
+
+  test('R4: only the owner can let a held message through; nobody can read the word list', async () => {
+    const [a, b] = [await newAthlete(), await newAthlete()];
+    const corner = await seedCorner(a);
+    const sent = await sendText(corner, 'Anna', 'see www.spam.xyz');
+    assert.equal((await rpc('release_note', { p_note_id: sent.id }, as(b))).ok, false);
+    assert.equal((await rpc('release_note', { p_note_id: sent.id })).ok, false);
+    assert.equal((await rpc('release_note', { p_note_id: sent.id }, as(a))).ok, true);
+    assert.equal((await getNote(sent.id)).held_reason, null);
+    for (const who of [as(a), {}]) {
+      const r = await api('/rest/v1/screening_words?select=phrase', who);
+      assert.ok(!r.ok || r.json.length === 0, 'word list readable');
+    }
+    assert.equal((await rpc('screen_text', { p_text: 'x' })).ok, false, 'the rule function is closed');
+  });
+});
+
+describe('message-safety: the rules on the made-up test set (screening/testset.csv)', () => {
+  test('R4: no kind message is held; nearly all spam is', async () => {
+    const { readFileSync } = await import('node:fs');
+    const lines = readFileSync(new URL('../screening/testset.csv', import.meta.url), 'utf8').trim().split('\n').slice(1);
+    const rows = lines.map((l) => {
+      const [id, lang, category, expected, , ...rest] = l.split(',');
+      return { id, lang, category, expected, text: rest.join(',').replace(/^"|"$/g, '').replaceAll('""', '"') };
+    });
+    const esc = (t) => t.replaceAll("'", "''");
+    const values = rows.map((r) => `('${r.id}', '${esc(r.text)}')`).join(',');
+    const out = sql(`select string_agg(id || '=' || coalesce(public.screen_text(t), ''), ';') from (values ${values}) v(id, t)`);
+    const held = Object.fromEntries(out.split(';').map((p) => p.split('=')).map(([id, r]) => [id, r !== '']));
+    const rate = (cat) => { const xs = rows.filter((r) => r.category === cat); return xs.filter((r) => held[r.id]).length / xs.length; };
+    assert.equal(rate('supportive'), 0, 'a kind message was held');
+    assert.ok(rate('spam') >= 0.9, `spam caught ${rate('spam')}`);
+    assert.ok(rate('abuse') >= 0.7, `abuse caught ${rate('abuse')}`);
+  });
+});

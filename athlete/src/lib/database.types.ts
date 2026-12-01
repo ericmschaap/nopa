@@ -153,14 +153,14 @@ isOneToOne: true
                   ]
                 },"notes": {
                   Row: {
-                    "audio_path": string | null,"body": string | null,"corner_id": string,"created_at": string,"delete_token_hash": string | null,"duration_ms": number | null,"heard_at": string | null,"hidden_at": string | null,"id": string,"kind": string,"sender_key_hash": string | null,"sender_name": string,"session_id": string | null,"thanked_at": string | null
+                    "audio_path": string | null,"body": string | null,"corner_id": string,"created_at": string,"delete_token_hash": string | null,"duration_ms": number | null,"heard_at": string | null,"held_reason": string | null,"hidden_at": string | null,"id": string,"kind": string,"sender_key_hash": string | null,"sender_name": string,"session_id": string | null,"thanked_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "audio_path"?: string | null,"body"?: string | null,"corner_id": string,"created_at"?: string,"delete_token_hash"?: string | null,"duration_ms"?: number | null,"heard_at"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind"?: string,"sender_key_hash"?: string | null,"sender_name": string,"session_id"?: string | null,"thanked_at"?: string | null
+                    "audio_path"?: string | null,"body"?: string | null,"corner_id": string,"created_at"?: string,"delete_token_hash"?: string | null,"duration_ms"?: number | null,"heard_at"?: string | null,"held_reason"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind"?: string,"sender_key_hash"?: string | null,"sender_name": string,"session_id"?: string | null,"thanked_at"?: string | null
                   }
                   Update: {
-                    "audio_path"?: string | null,"body"?: string | null,"corner_id"?: string,"created_at"?: string,"delete_token_hash"?: string | null,"duration_ms"?: number | null,"heard_at"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind"?: string,"sender_key_hash"?: string | null,"sender_name"?: string,"session_id"?: string | null,"thanked_at"?: string | null
+                    "audio_path"?: string | null,"body"?: string | null,"corner_id"?: string,"created_at"?: string,"delete_token_hash"?: string | null,"duration_ms"?: number | null,"heard_at"?: string | null,"held_reason"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind"?: string,"sender_key_hash"?: string | null,"sender_name"?: string,"session_id"?: string | null,"thanked_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -201,6 +201,20 @@ isOneToOne: false
                   }
                   Update: {
                     "created_at"?: string,"id"?: never,"item"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"screening_words": {
+                  Row: {
+                    "lang": string,"phrase": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "lang": string,"phrase": string
+                  }
+                  Update: {
+                    "lang"?: string,"phrase"?: string
                   }
                   Relationships: [
                     
@@ -366,6 +380,9 @@ isOneToOne: false
 "record_circle_source":
 { Args: { "p_corner_id": string,"p_from_token"?: string,"p_source": string }; Returns: undefined
                            },
+"release_note":
+{ Args: { "p_note_id": string }; Returns: undefined
+                           },
 "remove_my_message":
 { Args: { "p_delete_token": string }; Returns: boolean
                            },
@@ -389,6 +406,9 @@ isOneToOne: false
                            },
 "save_push_subscription":
 { Args: { "p_auth": string,"p_endpoint": string,"p_p256dh": string,"p_time_zone": string }; Returns: undefined
+                           },
+"screen_text":
+{ Args: { "p_text": string }; Returns: string
                            },
 "set_session":
 { Args: { "p_corner_id": string,"p_day": string,"p_kind": string,"p_minutes": number }; Returns: string

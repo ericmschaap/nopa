@@ -13,5 +13,8 @@ Layers 1 to 3 in one PR (closes #26). Layer 4 waits on Eric (#27).
       the old `submit_message`), then publish the app and sender page together
 - [ ] Notion: decisions log entry (sender key hash, removed senders' first names)
 - [ ] Figma: "hide or remove" choices and "Kept out", in the L1 look
-- [ ] Layer 4: Eric decides on `design.md` (#27)
+- [x] Layer 4 step 1: rules in `…001400_screening_rules.sql`, held messages in the app — `e2e/db.test.mjs`, `e2e/messages.spec.mjs`
+- [x] Test set (297 made-up messages) and `screening/eval.py`
+- [ ] Eric tags the test set and runs the classifier and LLM locally (#27)
+- [ ] Decide where steps 2–3 run (#27)
 - [ ] Archive this change after it is live
