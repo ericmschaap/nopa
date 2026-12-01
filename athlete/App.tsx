@@ -14,6 +14,7 @@ import { ensureSignedIn } from './src/lib/supabase';
 import { CornerScreen } from './src/screens/CornerScreen';
 import { CornersScreen } from './src/screens/CornersScreen';
 import { CreateCornerScreen } from './src/screens/CreateCornerScreen';
+import { ImportScreen } from './src/screens/ImportScreen';
 import { WeekScreen } from './src/screens/WeekScreen';
 import { Body, Button, Title } from './src/ui/kit';
 import { fonts, useTheme } from './src/ui/theme';
@@ -22,7 +23,8 @@ type Screen =
   | { name: 'corners' }
   | { name: 'create' }
   | { name: 'corner'; corner: Corner }
-  | { name: 'week'; corner: Corner; fresh: boolean };
+  | { name: 'week'; corner: Corner; fresh: boolean }
+  | { name: 'import'; corner: Corner; fresh: boolean };
 
 /** On the web: the home-screen manifest and icon (for the morning message on iPhones). */
 function addWebAppLinks() {
@@ -106,7 +108,12 @@ export default function App() {
     );
   } else if (screen.name === 'week') {
     const { corner } = screen;
-    body = <WeekScreen corner={corner} canCancel={!screen.fresh} onDone={() => setScreen({ name: 'corner', corner })} />;
+    body = <WeekScreen corner={corner} canCancel={!screen.fresh} onDone={() => setScreen({ name: 'corner', corner })}
+      onImport={() => setScreen({ name: 'import', corner, fresh: screen.fresh })} />;
+  } else if (screen.name === 'import') {
+    const { corner, fresh } = screen;
+    body = <ImportScreen corner={corner} onDone={() => setScreen({ name: 'corner', corner })}
+      onBack={() => setScreen(fresh ? { name: 'week', corner, fresh } : { name: 'corner', corner })} />;
   } else if (screen.name === 'corner') {
     const { corner } = screen;
     body = (
@@ -115,6 +122,7 @@ export default function App() {
         corner={corner}
         onBack={corners.length > 1 ? () => setScreen({ name: 'corners' }) : null}
         onWeek={() => setScreen({ name: 'week', corner, fresh: false })}
+        onImport={() => setScreen({ name: 'import', corner, fresh: false })}
         onChanged={(next) => {
           setCorners((all) => all.map((c) => (c.id === next.id ? next : c)));
           setScreen({ name: 'corner', corner: next });

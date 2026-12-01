@@ -89,6 +89,28 @@ export async function setUsualWeek(cornerId: string, week: UsualWeek, from: stri
   if (error) throw error;
 }
 
+/**
+ * The text of a calendar behind a link, fetched once by the plan-import edge function (calendar
+ * hosts don't let browsers fetch them). Throws an Error whose message is the reason:
+ * not_a_link, unreachable, too_big or not_a_calendar.
+ */
+export async function fetchCalendar(link: string): Promise<string> {
+  const { data, error } = await supabase.functions.invoke('plan-import', { body: { url: link } });
+  if (error) {
+    const context = (error as { context?: Response }).context;
+    const reason = context && typeof context.json === 'function' ? await context.json().then((b: { error?: string }) => b?.error, () => undefined) : undefined;
+    throw new Error(reason ?? 'unreachable');
+  }
+  return (data as { ics: string }).ics;
+}
+
+/** Replace the plan from `from` with sessions brought in from a calendar. Returns how many there are now. */
+export async function importPlan(cornerId: string, sessions: { day: string; kind: Kind; minutes: number }[], from: string): Promise<number> {
+  const { data, error } = await supabase.rpc('import_plan', { p_corner_id: cornerId, p_sessions: sessions, p_from: from });
+  if (error) throw error;
+  return data as number;
+}
+
 /** Take a message out of the circle (and its audio out of storage). */
 export async function removeNote(noteId: string): Promise<void> {
   const { error } = await supabase.rpc('remove_note', { p_note_id: noteId });

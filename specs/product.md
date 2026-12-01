@@ -48,7 +48,9 @@ sender streaks, no competition.
 
 **Athlete.** Opens the app (no sign-up), gives a first name, a goal and its finish date. Says
 which days they usually train and whether each is an easy one, a hard one or a long one; that
-fills a calendar up to the goal. Sends the circle's link to their people. On the morning of a
+fills a calendar up to the goal. Or, if their plan already lives in Garmin, TrainingPeaks,
+Runna or their own calendar, pastes its calendar link (or picks an `.ics` file) and the
+training days come in with one tap, each quietly guessed as easy, hard or long. Sends the circle's link to their people. On the morning of a
 training day a notification says how many messages are waiting; under "Today" each is a card:
 tap to read, tap to play. They can remove any message, make a new link, keep a private "own
 link" to open the goal elsewhere, and delete the goal.

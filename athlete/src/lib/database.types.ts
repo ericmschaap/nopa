@@ -201,6 +201,9 @@ isOneToOne: false
               "day": string,"id": string,"kind": string,"messages": number,"minutes": number
             }[]
                            },
+"import_plan":
+{ Args: { "p_corner_id": string,"p_from": string,"p_sessions": Json }; Returns: number
+                           },
 "log_event":
 { Args: { "p_corner_id": string,"p_kind": string }; Returns: undefined
                            },

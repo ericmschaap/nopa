@@ -1,8 +1,8 @@
 # 015 — Bring in a training schedule (Garmin and others)
 
-Status: **research and proposal, waiting for Eric.** GitHub issue: #29. Nothing is built. Training-calendar
-integration is officially a later phase; this note says what is possible today, what it
-costs, and which path to take for the beta and after. Researched 1 Dec 2026.
+Status: **agreed with Eric on 1 Dec 2026 and built for the beta** (one-time import, kind guessed
+quietly). GitHub issue: #29. Training-calendar integration was officially a later phase; Eric
+brought the one-time import forward. Researched 1 Dec 2026.
 
 ## Why
 
@@ -62,17 +62,21 @@ roughly whether each is easy, hard or long.
    athlete pastes a calendar link (`https://` or `webcal://`) or picks an `.ics` file. A short
    help list says where to find the link in Garmin, TrainingPeaks, Runna, TrainerRoad, Google
    and Apple Calendar.
-2. Nopa reads the events up to the finish day and shows a **preview**: one line per day with
-   a guessed kind and length. The athlete can change any line, then taps **Use this plan**.
-   Days already planned are replaced; messages on days that drop out become "any time"
-   (same rule as R2).
-3. **Guessing the kind** is a small pure function in `athlete/src/lib/` with tests:
+2. **One tap.** Nopa reads the events up to the finish day and fills the calendar from today.
+   There is no screen that goes through every day: the training *day* is what matters to the
+   circle, and the kind is a quiet extra. Days already planned are replaced; messages on days
+   that drop out become "any time" (same rule as R2). Afterwards one line says how many
+   training days came in, and the athlete can change any single day as before.
+3. **Guessing the kind, quietly** (`athlete/src/lib/planImport.ts`, with tests). The kind is
+   needed because it is what everyone reads ("Sunday's long one" on the friend page, the
+   morning nudge, the athlete's calendar), but the athlete never has to choose it:
    - *long* if the title says long / LSD / sortie longue / lange, or it lasts 90 minutes or more;
    - *hard* if the title says interval, tempo, threshold, VO2, hills, race, fartlek, repeats;
    - *easy* otherwise (recovery, base, Z2, or no hint). Rest days and events such as
      "Rest" or "Day off" are skipped. Length comes from the event duration, else from the
      kind's usual length. Two events on one day become one session (the longer one; Nopa
-     has one session per day).
+     has one session per day). A personal calendar with meetings and dinners keeps only the
+     events that look like training.
 4. **One-time import, not a live sync, for the beta.** The calendar is read once, when the
    athlete taps. A later re-import is one tap. This keeps it simple, needs no background job,
    and means Nopa never stores the link.
@@ -83,6 +87,12 @@ roughly whether each is easy, hard or long.
    link, no titles, no log of the content.
 
 ### Later (after the beta, if athletes ask)
+
+- **Nopa knows when a session happened (Eric, 1 Dec 2026: definitely, later).** Through
+  Garmin's Activity API (and similar ones from Strava, Apple Health, Polar), Nopa learns that
+  the athlete has just started or finished a session, so friends' messages can arrive right
+  before, during or right after it, instead of on request. Details are in the Garmin bullet
+  below; this belongs with phase 2 (in-session playback).
 
 - **Live subscription:** store the link, refresh daily from the existing `nopa-cron`, move
   sessions when the coach moves them. Needs the link stored (it is a secret address, so it is
@@ -114,16 +124,12 @@ decisions log when it is built.
 
 ## Effort
 
-Beta path: about one sprint of Claude's work and 1–2 hours of Eric's (review the preview
-screen in Figma, try it with his own calendar). No new cost: the edge function runs inside
-the free plan.
+Beta path: built in one go. Eric's part: merge, and try it with a calendar of his own. No new
+cost: the edge function runs inside the free plan.
 
-## Decisions for Eric
+## Decisions (1 Dec 2026)
 
-1. **Beta path:** one-time "Bring in your plan" from an `.ics` link or file, as above
-   (recommended), or keep only the usual week until after the beta.
-2. **Check Garmin with your own account (2 minutes):** in Garmin Connect on the web, Calendar,
-   the share button at the top right, **Publish Calendar**. Open the link in a browser: does
-   the file list your planned workouts? If yes, Garmin users are covered by the same import.
-3. **Garmin Activity API later:** worth applying for the free Starter tier once there is a
-   beta (it needs a company name, website and privacy policy), or not at all.
+1. **Beta path:** build the one-time import now, one tap, kind guessed quietly. Agreed.
+2. **Garmin check:** Eric has no Garmin, so it is tested with other calendars; Garmin users
+   are covered whenever Garmin's Publish Calendar link works.
+3. **Knowing when a session happened:** yes, later (see above).
