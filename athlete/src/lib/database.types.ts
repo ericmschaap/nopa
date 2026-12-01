@@ -37,6 +37,26 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"blocked_senders": {
+                  Row: {
+                    "blocked_at": string,"corner_id": string,"id": string,"sender_key_hash": string,"sender_name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "blocked_at"?: string,"corner_id": string,"id"?: string,"sender_key_hash": string,"sender_name": string
+                  }
+                  Update: {
+                    "blocked_at"?: string,"corner_id"?: string,"id"?: string,"sender_key_hash"?: string,"sender_name"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "blocked_senders_corner_id_fkey"
+      columns: ["corner_id"]
+isOneToOne: false
+      referencedRelation: "corners"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"corners": {
                   Row: {
                     "athlete_name": string,"created_at": string,"finish_date": string,"id": string,"name": string,"owner_id": string,"owner_token": string,"share_token": string
@@ -93,14 +113,14 @@ isOneToOne: true
                   ]
                 },"notes": {
                   Row: {
-                    "audio_path": string | null,"body": string | null,"corner_id": string,"created_at": string,"delete_token_hash": string | null,"duration_ms": number | null,"heard_at": string | null,"id": string,"kind": string,"sender_name": string,"session_id": string | null
+                    "audio_path": string | null,"body": string | null,"corner_id": string,"created_at": string,"delete_token_hash": string | null,"duration_ms": number | null,"heard_at": string | null,"hidden_at": string | null,"id": string,"kind": string,"sender_key_hash": string | null,"sender_name": string,"session_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "audio_path"?: string | null,"body"?: string | null,"corner_id": string,"created_at"?: string,"delete_token_hash"?: string | null,"duration_ms"?: number | null,"heard_at"?: string | null,"id"?: string,"kind"?: string,"sender_name": string,"session_id"?: string | null
+                    "audio_path"?: string | null,"body"?: string | null,"corner_id": string,"created_at"?: string,"delete_token_hash"?: string | null,"duration_ms"?: number | null,"heard_at"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind"?: string,"sender_key_hash"?: string | null,"sender_name": string,"session_id"?: string | null
                   }
                   Update: {
-                    "audio_path"?: string | null,"body"?: string | null,"corner_id"?: string,"created_at"?: string,"delete_token_hash"?: string | null,"duration_ms"?: number | null,"heard_at"?: string | null,"id"?: string,"kind"?: string,"sender_name"?: string,"session_id"?: string | null
+                    "audio_path"?: string | null,"body"?: string | null,"corner_id"?: string,"created_at"?: string,"delete_token_hash"?: string | null,"duration_ms"?: number | null,"heard_at"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind"?: string,"sender_key_hash"?: string | null,"sender_name"?: string,"session_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -201,6 +221,9 @@ isOneToOne: false
               "day": string,"id": string,"kind": string,"messages": number,"minutes": number
             }[]
                            },
+"hide_note":
+{ Args: { "p_hidden"?: boolean,"p_note_id": string }; Returns: undefined
+                           },
 "log_event":
 { Args: { "p_corner_id": string,"p_kind": string }; Returns: undefined
                            },
@@ -209,6 +232,9 @@ isOneToOne: false
                            },
 "mark_note_heard":
 { Args: { "p_heard_at"?: string,"p_note_id": string }; Returns: string
+                           },
+"message_limit_reached":
+{ Args: { "p_corner_id": string,"p_sender_key_hash": string }; Returns: string
                            },
 "my_corner_streaks":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -248,6 +274,9 @@ isOneToOne: false
 "remove_note":
 { Args: { "p_note_id": string }; Returns: undefined
                            },
+"remove_sender":
+{ Args: { "p_note_id": string }; Returns: number
+                           },
 "remove_session":
 { Args: { "p_session_id": string }; Returns: undefined
                            },
@@ -261,12 +290,15 @@ isOneToOne: false
 { Args: { "p_corner_id": string,"p_from": string,"p_week": Json }; Returns: number
                            },
 "submit_message":
-{ Args: { "p_audio_path"?: string,"p_body"?: string,"p_duration_ms"?: number,"p_sender_name": string,"p_session_id"?: string,"p_token": string }; Returns: {
+{ Args: { "p_audio_path"?: string,"p_body"?: string,"p_duration_ms"?: number,"p_sender_key": string,"p_sender_name": string,"p_session_id"?: string,"p_token": string }; Returns: {
               "delete_token": string,"id": string
             }[]
                            },
 "submit_note":
 { Args: { "p_audio_path": string,"p_duration_ms": number,"p_sender_name": string,"p_session_id"?: string,"p_token": string }; Returns: string
+                           },
+"unblock_sender":
+{ Args: { "p_blocked_id": string }; Returns: undefined
                            },
 "vapid_public_key":
 { Args: Record<PropertyKey, never>; Returns: string

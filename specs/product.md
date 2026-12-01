@@ -50,7 +50,7 @@ sender streaks, no competition.
 which days they usually train and whether each is an easy one, a hard one or a long one; that
 fills a calendar up to the goal. Sends the circle's link to their people. On the morning of a
 training day a notification says how many messages are waiting; under "Today" each is a card:
-tap to read, tap to play. They can remove any message, make a new link, keep a private "own
+tap to read, tap to play. They can hide or remove any message, remove a sender from the circle, make a new link, keep a private "own
 link" to open the goal elsewhere, and delete the goal.
 
 **Sender.** Opens the link in any browser. Sees the athlete's first name, the goal, the shared
@@ -74,6 +74,7 @@ message from the circle. Weeks run Monday to Sunday.
 | heard-tracking | [`heard-tracking/spec.md`](heard-tracking/spec.md) |
 | streak | [`streak/spec.md`](streak/spec.md) |
 | messages (phase 1) | [`messages/spec.md`](messages/spec.md) |
+| message-safety | [`message-safety/spec.md`](message-safety/spec.md) |
 
 ## Agreed details
 

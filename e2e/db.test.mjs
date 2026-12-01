@@ -2,7 +2,7 @@
 //   npm run db:test
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { admin, api, day, getNote, makeWav, newAthlete, newAudioPath, rpc, seedCorner, seedSession, sendNote, sendText, sendVoice, setOpened, sql, uploadAudio } from './helpers.mjs';
+import { admin, api, day, getNote, makeWav, newAthlete, newSenderKey, newAudioPath, rpc, seedCorner, seedSession, sendNote, sendText, sendVoice, setOpened, sql, uploadAudio } from './helpers.mjs';
 
 describe('share-links: what a link reveals', () => {
   test('R2: a token gives the goal name and finish date', async () => {
@@ -58,15 +58,15 @@ describe('recording: sending a message with no account', () => {
 
   test('R7: an empty or over-long written message is refused', async () => {
     const corner = await seedCorner(await newAthlete());
-    const empty = await rpc('submit_message', { p_token: corner.share_token, p_sender_name: 'Ben', p_body: '   ' });
+    const empty = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Ben', p_body: '   ' });
     assert.match(empty.json.message, /message_empty/);
-    const long = await rpc('submit_message', { p_token: corner.share_token, p_sender_name: 'Ben', p_body: 'x'.repeat(1001) });
+    const long = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Ben', p_body: 'x'.repeat(1001) });
     assert.equal(long.ok, false);
   });
 
   test('R2: no first name, nothing stored', async () => {
     const corner = await seedCorner(await newAthlete());
-    const r = await rpc('submit_message', { p_token: corner.share_token, p_sender_name: '  ', p_body: 'Hi' });
+    const r = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: newSenderKey(), p_sender_name: '  ', p_body: 'Hi' });
     assert.equal(r.ok, false);
     assert.match(r.json.message, /sender_name_required/);
   });
@@ -76,15 +76,15 @@ describe('recording: sending a message with no account', () => {
     const other = await seedCorner(await newAthlete());
     const path = newAudioPath(corner);
     await uploadAudio(path, makeWav());
-    const bad = await rpc('submit_message', { p_token: 'nope', p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 1000 });
+    const bad = await rpc('submit_message', { p_token: 'nope', p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 1000 });
     assert.match(bad.json.message, /corner_not_found/);
-    const noFile = await rpc('submit_message', { p_token: corner.share_token, p_sender_name: 'Anna', p_audio_path: newAudioPath(corner), p_duration_ms: 1000 });
+    const noFile = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_audio_path: newAudioPath(corner), p_duration_ms: 1000 });
     assert.match(noFile.json.message, /audio_not_found/);
-    const notTheirs = await rpc('submit_message', { p_token: other.share_token, p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 1000 });
+    const notTheirs = await rpc('submit_message', { p_token: other.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 1000 });
     assert.match(notTheirs.json.message, /audio_not_found/);
-    const tooLong = await rpc('submit_message', { p_token: corner.share_token, p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 120000 });
+    const tooLong = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 120000 });
     assert.equal(tooLong.ok, false);
-    const both = await rpc('submit_message', { p_token: corner.share_token, p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 1000, p_body: 'hi' });
+    const both = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 1000, p_body: 'hi' });
     assert.match(both.json.message, /voice_or_text/);
   });
 
@@ -109,7 +109,7 @@ describe('recording: sending a message with no account', () => {
   test('R8: at most 30 messages an hour per circle', async () => {
     const corner = await seedCorner(await newAthlete());
     for (let i = 0; i < 30; i++) await sendText(corner, 'Anna', `Message ${i}`);
-    const r = await rpc('submit_message', { p_token: corner.share_token, p_sender_name: 'Anna', p_body: 'one more' });
+    const r = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_body: 'one more' });
     assert.match(r.json.message, /too_many_messages/);
   });
 
@@ -636,7 +636,7 @@ describe('plan: sessions and messages left for a day', () => {
   test("recording R6: a message cannot be left for another corner's session", async () => {
     const corner = await seedCorner(await newAthlete());
     const other = await seedSession(await seedCorner(await newAthlete()), 2);
-    const r = await rpc('submit_message', { p_token: corner.share_token, p_sender_name: 'Anna', p_body: 'Hi', p_session_id: other.id });
+    const r = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_body: 'Hi', p_session_id: other.id });
     assert.match(r.json.message, /session_not_found/);
   });
 
@@ -662,5 +662,120 @@ describe('plan: sessions and messages left for a day', () => {
     assert.equal(r.status, 201);
     const link = (await rpc('get_corner_by_token', { p_token: r.json[0].share_token })).json[0];
     assert.equal(link.athlete_name, 'Sam');
+  });
+});
+
+describe('message-safety: the athlete stays in control', () => {
+  const as = (a) => ({ token: a.token });
+  const plan = async (corner) => (await rpc('get_plan_by_token', { p_token: corner.share_token })).json;
+  const readNotes = async (a, corner) =>
+    (await api(`/rest/v1/notes?corner_id=eq.${corner.id}&select=id,sender_name,hidden_at&order=created_at`, as(a))).json;
+
+  test('R1: the athlete hides a message and brings it back; it stops counting on the link and in the nudge while hidden', async () => {
+    const a = await newAthlete();
+    const corner = await seedCorner(a);
+    const s = await seedSession(corner, 1);
+    const sent = await sendText(corner, 'Anna', 'Hi', { sessionId: s.id });
+    assert.equal((await plan(corner))[0].messages, 1);
+    assert.equal((await rpc('hide_note', { p_note_id: sent.id }, as(a))).ok, true);
+    const [note] = await readNotes(a, corner);
+    assert.notEqual(note.hidden_at, null, 'the athlete sees it is hidden');
+    assert.equal((await plan(corner))[0].messages, 0);
+    const due = sql(`select count(*) from public.nudges_due(now() + interval '1 day') where goal = '${corner.name}'`);
+    assert.equal(due, '0', 'a hidden message does not make a morning nudge');
+    assert.equal((await rpc('hide_note', { p_note_id: sent.id, p_hidden: false }, as(a))).ok, true);
+    assert.equal((await readNotes(a, corner))[0].hidden_at, null);
+    assert.equal((await plan(corner))[0].messages, 1);
+  });
+
+  test('R1: only the owner can hide a message', async () => {
+    const [a, b] = [await newAthlete(), await newAthlete()];
+    const corner = await seedCorner(a);
+    const sent = await sendText(corner, 'Anna');
+    assert.equal((await rpc('hide_note', { p_note_id: sent.id }, as(b))).ok, false);
+    assert.equal((await rpc('hide_note', { p_note_id: sent.id })).ok, false);
+    assert.equal((await getNote(sent.id)).hidden_at, null);
+  });
+
+  test('R2: removing a sender takes every message from that browser and keeps it out, even after a new link', async () => {
+    const a = await newAthlete();
+    const corner = await seedCorner(a);
+    const troll = newSenderKey();
+    const first = await sendText(corner, 'Bob', 'one', { senderKey: troll });
+    await sendVoice(corner, 'Bobby', { senderKey: troll });
+    const friend = await sendText(corner, 'Anna', 'Go well');
+    const removed = await rpc('remove_sender', { p_note_id: first.id }, as(a));
+    assert.equal(removed.json, 2);
+    assert.deepEqual((await readNotes(a, corner)).map((n) => n.id), [friend.id]);
+    const audio = sql(`select count(*) from public.audio_to_delete where path like 'inbox/${corner.share_token}/%'`);
+    assert.equal(audio, '1', 'their audio is queued for removal');
+
+    const again = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: troll, p_sender_name: 'Rob', p_body: 'hi' });
+    assert.match(again.json.message, /sender_removed/);
+    const token = (await rpc('new_share_token', { p_corner_id: corner.id }, as(a))).json;
+    const afterNewLink = await rpc('submit_message', { p_token: token, p_sender_key: troll, p_sender_name: 'Rob', p_body: 'hi' });
+    assert.match(afterNewLink.json.message, /sender_removed/);
+    await sendText({ ...corner, share_token: token }, 'Anna', 'Still here');
+  });
+
+  test('R2: the athlete sees whom they removed (name only) and can let them back in; nobody else can', async () => {
+    const [a, b] = [await newAthlete(), await newAthlete()];
+    const corner = await seedCorner(a);
+    const key = newSenderKey();
+    const sent = await sendText(corner, 'Bob', 'hi', { senderKey: key });
+    assert.equal((await rpc('remove_sender', { p_note_id: sent.id }, as(b))).ok, false);
+    assert.equal((await rpc('remove_sender', { p_note_id: sent.id })).ok, false);
+    await rpc('remove_sender', { p_note_id: sent.id }, as(a));
+
+    const list = (await api(`/rest/v1/blocked_senders?select=id,sender_name,blocked_at`, as(a))).json;
+    assert.deepEqual(list.map((r) => r.sender_name), ['Bob']);
+    assert.equal((await api(`/rest/v1/blocked_senders?select=sender_key_hash`, as(a))).ok, false, 'the key hash is not readable');
+    assert.deepEqual((await api(`/rest/v1/blocked_senders?select=id`, as(b))).json, []);
+    assert.ok(!(await api(`/rest/v1/blocked_senders?select=id`)).json?.length, 'anon reads nothing');
+    assert.equal((await api(`/rest/v1/notes?select=sender_key_hash`, as(a))).ok, false, 'the athlete never reads sender keys');
+
+    assert.equal((await rpc('unblock_sender', { p_blocked_id: list[0].id }, as(b))).ok, false);
+    assert.equal((await rpc('unblock_sender', { p_blocked_id: list[0].id }, as(a))).ok, true);
+    await sendText(corner, 'Bob', 'sorry', { senderKey: key });
+  });
+
+  test('R2: a message from before sender keys is removed on its own, and the app is told nobody was blocked', async () => {
+    const a = await newAthlete();
+    const corner = await seedCorner(a);
+    const sent = await sendText(corner, 'Old');
+    await admin(`/rest/v1/notes?id=eq.${sent.id}`, { method: 'PATCH', body: { sender_key_hash: null } });
+    const r = await rpc('remove_sender', { p_note_id: sent.id }, as(a));
+    assert.equal(r.json, 0);
+    assert.equal(await getNote(sent.id), undefined);
+  });
+
+  test('R3: a message needs a sender key', async () => {
+    const corner = await seedCorner(await newAthlete());
+    for (const key of [undefined, '', 'not-hex', 'ab']) {
+      const r = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: key, p_sender_name: 'Anna', p_body: 'hi' });
+      assert.equal(r.ok, false, `key ${key}`);
+    }
+  });
+
+  test('R3: at most 6 messages an hour from one browser, while others can still send', async () => {
+    const corner = await seedCorner(await newAthlete());
+    const key = newSenderKey();
+    for (let i = 0; i < 6; i++) await sendText(corner, 'Anna', `Message ${i}`, { senderKey: key });
+    const r = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: key, p_sender_name: 'Anna', p_body: 'one more' });
+    assert.match(r.json.message, /too_many_messages_sender/);
+    await sendText(corner, 'Ben', 'my turn');
+  });
+
+  test('R3: at most 20 a day from one browser and 100 a day per circle', async () => {
+    const corner = await seedCorner(await newAthlete());
+    const key = newSenderKey();
+    for (let i = 0; i < 20; i++) await sendText(corner, 'Anna', `m${i}`, { senderKey: key, createdAt: new Date(Date.now() - 2 * 3600e3).toISOString() });
+    const r = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: key, p_sender_name: 'Anna', p_body: 'one more' });
+    assert.match(r.json.message, /too_many_messages_sender/);
+
+    const busy = await seedCorner(await newAthlete());
+    for (let i = 0; i < 100; i++) await sendText(busy, `F${i}`, 'hi', { createdAt: new Date(Date.now() - 2 * 3600e3).toISOString() });
+    const full = await rpc('submit_message', { p_token: busy.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Z', p_body: 'hi' });
+    assert.match(full.json.message, /^too_many_messages$/);
   });
 });

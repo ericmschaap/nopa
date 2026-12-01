@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Share, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import {
-  deleteCorner, getCornerStreak, listNotes, listSessions, newShareToken, removeNote, removeSession, setSession, type NoteRow,
+  deleteCorner, getCornerStreak, hideNote, letBackIn, listNotes, listRemovedSenders, listSessions, newShareToken, removeNote, removeSender,
+  removeSession, setSession, type NoteRow, type RemovedSender,
 } from '../lib/api';
 import { config } from '../lib/config';
 import { daysUntil, formatDate, ownLink, shareLink, type Corner } from '../lib/corner';
@@ -15,6 +16,7 @@ import { nudgeState, turnNudgeOff, turnNudgeOn, type NudgeState } from '../lib/p
 import type { Streak } from '../lib/streak';
 import { Calendar, type CalendarDay } from '../ui/Calendar';
 import { Body, Button, Moment, Oops, Rule, Title } from '../ui/kit';
+import { KeptOut } from '../ui/KeptOut';
 import { Messages } from '../ui/Messages';
 import { Together } from '../ui/Together';
 import { fonts, useTheme } from '../ui/theme';
@@ -43,7 +45,11 @@ export function CornerScreen(props: {
   const days = daysUntil(corner.finish_date);
 
   const [sessions, setSessions] = useState<PlanSession[] | null>(null);
-  const [notes, setNotes] = useState<NoteRow[]>([]);
+  const [allNotes, setNotes] = useState<NoteRow[]>([]);
+  const [removed, setRemoved] = useState<RemovedSender[]>([]);
+  // Hidden messages are left out of Today, the calendar and the counts.
+  const notes = allNotes.filter((n) => !n.hidden_at);
+  const hidden = allNotes.filter((n) => n.hidden_at);
   const [streak, setStreak] = useState<Streak | null>(null);
   const [selected, setSelected] = useState<string>(today);
   const [loadError, setLoadError] = useState(false);
@@ -52,17 +58,21 @@ export function CornerScreen(props: {
   const [copied, setCopied] = useState<string | null>(null);
   const [nudge, setNudge] = useState<NudgeState>('unsupported');
   const [ask, setAsk] = useState<'delete' | 'new-link' | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoadError(false);
     try {
       await heardOutbox.flush();
       const pending = await heardOutbox.pendingIds();
-      const [plan, list, shared] = await Promise.all([listSessions(corner.id), listNotes(corner.id), getCornerStreak(corner.id)]);
+      const [plan, list, shared, out] = await Promise.all([
+        listSessions(corner.id), listNotes(corner.id), getCornerStreak(corner.id), listRemovedSenders(corner.id),
+      ]);
       // Opened on this phone but not yet on the server: already treated as opened.
       setNotes(list.map((n) => (n.heard_at === null && pending.includes(n.id) ? { ...n, heard_at: new Date().toISOString() } : n)));
       setSessions(plan);
       setStreak(shared);
+      setRemoved(out);
     } catch {
       setLoadError(true);
     }
@@ -105,6 +115,16 @@ export function CornerScreen(props: {
     await removeNote(n.id);
     setNotes((all) => all.filter((x) => x.id !== n.id));
   }
+  async function hide(n: NoteRow, hidden = true) {
+    await hideNote(n.id, hidden);
+    const at = hidden ? new Date().toISOString() : null;
+    setNotes((all) => all.map((x) => (x.id === n.id ? { ...x, hidden_at: at } : x)));
+  }
+  async function removeWhoSent(n: NoteRow) {
+    const went = await removeSender(n.id);
+    if (went === 0) setNotice(`That message went. It was sent before Nopa could tell senders apart, so to keep ${n.sender_name} out, make a new link below.`);
+    await refresh();
+  }
   async function act(work: () => Promise<void>, message: string) {
     setError(null);
     setBusy(true);
@@ -143,7 +163,7 @@ export function CornerScreen(props: {
       <View testID="today" style={{ gap: 12 }}>
         <Moment>{todayTitle}</Moment>
         <Body soft testID="waiting">{todayLine}</Body>
-        <Messages notes={[...waitingNow, ...openedToday]} onOpened={opened} onRemove={remove} />
+        <Messages notes={[...waitingNow, ...openedToday]} onOpened={opened} onRemove={remove} onHide={hide} onRemoveSender={removeWhoSent} />
       </View>
 
       <Together streak={streak} />
@@ -165,7 +185,7 @@ export function CornerScreen(props: {
             ) : null}
             {selected < today ? (
               openedOn(notes, selected).length > 0
-                ? <Messages notes={openedOn(notes, selected)} onOpened={opened} onRemove={remove} />
+                ? <Messages notes={openedOn(notes, selected)} onOpened={opened} onRemove={remove} onHide={hide} onRemoveSender={removeWhoSent} />
                 : <Body soft>A day gone by.</Body>
             ) : null}
             {!session && selected > today ? (
@@ -181,6 +201,7 @@ export function CornerScreen(props: {
         </>
       ) : null}
       {error ? <Oops>{error}</Oops> : null}
+      {notice ? <Body soft testID="notice">{notice}</Body> : null}
 
       <Rule />
       <View style={{ gap: 10 }}>
@@ -200,6 +221,11 @@ export function CornerScreen(props: {
           </View>
         ) : <Button label="link shared too widely? make a new one" kind="text" onPress={() => setAsk('new-link')} />}
       </View>
+
+      <KeptOut hidden={hidden} removed={removed} busy={busy}
+        onBringBack={(n) => act(() => hide(n, false), saveError)}
+        onRemove={(n) => act(() => remove(n), saveError)}
+        onLetBackIn={(r) => act(async () => { await letBackIn(r.id); setRemoved((all) => all.filter((x) => x.id !== r.id)); }, saveError)} />
 
       <Rule />
       <View style={{ gap: 10 }}>

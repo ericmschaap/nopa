@@ -35,13 +35,18 @@ export type NoteRow = {
   created_at: string;
   /** When the athlete opened it (read it, or started playing it). */
   heard_at: string | null;
+  /** When the athlete hid it; hidden messages stay out of Today until brought back. */
+  hidden_at: string | null;
 };
+
+/** Someone the athlete removed from a circle: only the first name they used is kept. */
+export type RemovedSender = { id: string; sender_name: string; blocked_at: string };
 
 /** All notes in a corner, oldest first. */
 export async function listNotes(cornerId: string): Promise<NoteRow[]> {
   const { data, error } = await supabase
     .from('notes')
-    .select('id, session_id, sender_name, kind, body, audio_path, duration_ms, created_at, heard_at')
+    .select('id, session_id, sender_name, kind, body, audio_path, duration_ms, created_at, heard_at, hidden_at')
     .eq('corner_id', cornerId)
     .order('created_at');
   if (error) throw error;
@@ -92,6 +97,40 @@ export async function setUsualWeek(cornerId: string, week: UsualWeek, from: stri
 /** Take a message out of the circle (and its audio out of storage). */
 export async function removeNote(noteId: string): Promise<void> {
   const { error } = await supabase.rpc('remove_note', { p_note_id: noteId });
+  if (error) throw error;
+}
+
+/** Hide a message, or bring it back (hidden = false). */
+export async function hideNote(noteId: string, hidden = true): Promise<void> {
+  const { error } = await supabase.rpc('hide_note', { p_note_id: noteId, p_hidden: hidden });
+  if (error) throw error;
+}
+
+/**
+ * Remove whoever sent this message: everything they sent goes, and their browser can no longer
+ * send to this circle. Returns how many messages went; 0 means the message was older than
+ * sender keys, so only it went and a new link is the way to keep its sender out.
+ */
+export async function removeSender(noteId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('remove_sender', { p_note_id: noteId });
+  if (error) throw error;
+  return data as number;
+}
+
+/** The people removed from a circle, most recent first. */
+export async function listRemovedSenders(cornerId: string): Promise<RemovedSender[]> {
+  const { data, error } = await supabase
+    .from('blocked_senders')
+    .select('id, sender_name, blocked_at')
+    .eq('corner_id', cornerId)
+    .order('blocked_at', { ascending: false });
+  if (error) throw error;
+  return data;
+}
+
+/** Let a removed sender leave messages again. */
+export async function letBackIn(removedId: string): Promise<void> {
+  const { error } = await supabase.rpc('unblock_sender', { p_blocked_id: removedId });
   if (error) throw error;
 }
 
