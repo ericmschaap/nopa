@@ -1,5 +1,5 @@
 // Tiny static file server for local use: node scripts/serve.mjs <dir> <port> [--local]
-// With --local, a request for /config.js gets config.local.js (the local Supabase stack).
+// With --local, a request for any config.js gets the config.local.js beside it (the local Supabase stack).
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -17,7 +17,7 @@ const types = {
 createServer(async (req, res) => {
   try {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    if (local && path === '/config.js') path = '/config.local.js';
+    if (local && path.endsWith('/config.js')) path = path.replace(/config\.js$/, 'config.local.js');
     let file = normalize(join(root, path));
     if (!file.startsWith(root)) throw new Error('outside root');
     if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
