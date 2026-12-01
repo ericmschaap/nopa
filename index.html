@@ -121,7 +121,7 @@ footer a{color:inherit}
 <h1>Your people, on every training day.</h1>
 <p class="sub">You show up for your goal.<br>They show up for you.</p>
 <p class="lead">Make a circle for your goal. Friends and family leave you a note or a voice message for the days you train. It’s waiting the morning you head out.</p>
-<div class="cta"><a class="btn" href="#join">Start your circle</a><span class="muted">Got a link from a friend? Just open it.</span></div>
+<div class="cta"><a class="btn" id="start" href="app/?from=front_door">Start your circle</a><span class="muted">Got a link from a friend? Just open it.</span></div>
 </div>
 <div class="phone" aria-label="The Nopa app on a training day">
 <div class="screen">
@@ -233,6 +233,8 @@ const w=document.getElementById('wave');
 [8,14,22,12,26,18,10,20,28,16,9,18,24,12,8,15,22,11,17,9].forEach(h=>{const i=document.createElement('i');i.style.height=h+'px';w.appendChild(i);});
 const s=document.getElementById('streak');
 for(let k=0;k<9;k++)s.appendChild(document.createElement('i'));
+const cfg=window.NOPA_CONFIG||{};
+if(cfg.appUrl)document.getElementById('start').href=cfg.appUrl+'?from=front_door';
 const f=document.getElementById('f');
 const ok=document.getElementById('ok'),err=document.getElementById('err'),go=document.getElementById('go');
 f.addEventListener('submit',async e=>{e.preventDefault();ok.hidden=true;err.hidden=true;go.disabled=true;
