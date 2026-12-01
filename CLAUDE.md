@@ -70,6 +70,9 @@ Small fixes and chores skip straight to an issue and a PR. Labels: `spec`, `feat
 - **Sender identity:** none. Senders use the public anon key and may only call the SQL
   functions granted to `anon`, plus upload into `notes/inbox/`.
 - **Audio:** mono 22.05 kHz 16-bit WAV, converted in the sender's browser, at most 60 s.
+- **Look (L1):** lavender ground, plum cards, lime actions, Bricolage Grotesque. Colours,
+  font and radii live in `design/tokens.mjs` only; `npm run tokens` writes
+  `athlete/src/ui/tokens.ts` and `supporter/tokens.css`, and lint fails if they are stale.
 - **Weeks:** ISO weeks, Monday to Sunday, UTC.
 - **Server rules live in SQL** (policies and security-definer functions). Pure logic lives in
   `athlete/src/lib/` with tests beside it.
@@ -80,6 +83,7 @@ Small fixes and chores skip straight to an issue and a PR. Labels: `spec`, `feat
 npm run db:start        # local Supabase (needs Docker); applies supabase/migrations
 npm run db:reset        # wipe local data and re-apply migrations
 npm run db:test         # database and access-rule tests
+npm run tokens          # regenerate identity tokens after editing design/tokens.mjs
 npm run supporter       # serve supporter/ on http://localhost:8080
 npm test                # athlete unit tests + type check
 npm run e2e             # Playwright loop against local Supabase
