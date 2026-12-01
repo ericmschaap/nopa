@@ -4,6 +4,7 @@ import { createCorner } from '../lib/api';
 import { validateCorner, type Corner } from '../lib/corner';
 import { Body, Button, Field, Oops, Title } from '../ui/kit';
 import { fonts, useTheme } from '../ui/theme';
+import { radius } from '../ui/tokens';
 
 export function CreateCornerScreen(props: { first: boolean; onCreated: (c: Corner) => void; onCancel: () => void }) {
   const t = useTheme();
@@ -43,10 +44,10 @@ export function CreateCornerScreen(props: { first: boolean; onCreated: (c: Corne
       {Platform.OS === 'web' ? (
         // The browser's own date picker: no day-month-year typing on a phone.
         <View>
-          <Text style={{ fontFamily: fonts.sans, fontSize: 15, color: t.pencil, marginBottom: 2 }}>The day</Text>
+          <Text style={{ fontFamily: fonts.text, fontSize: 15, color: t.muted, marginBottom: 6 }}>The day</Text>
           <input type="date" aria-label="The day" value={year && month && day ? `${year.padStart(4, '0')}-${month.padStart(2, '0')}-${day.padStart(2, '0')}` : ''}
             onChange={(e) => { const [y = '', m = '', d = ''] = e.currentTarget.value.split('-'); setYear(y); setMonth(m); setDay(d); }}
-            style={{ fontFamily: fonts.sans, fontSize: 17, color: t.ink, background: 'transparent', border: 0, borderBottom: `1px solid ${t.ink}`, padding: '8px 0', minHeight: 46, width: '100%', colorScheme: 'light dark' }} />
+            style={{ fontFamily: fonts.text, fontSize: 17, color: t.ink, background: t.soft, border: 0, borderRadius: radius.field, padding: '12px 16px', minHeight: 50, width: '100%', boxSizing: 'border-box', colorScheme: 'light dark' }} />
         </View>
       ) : (
         <View style={{ flexDirection: 'row', gap: 14 }}>

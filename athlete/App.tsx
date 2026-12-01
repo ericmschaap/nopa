@@ -2,10 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, SafeAreaView, ScrollView, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
-import { InstrumentSerif_400Regular } from '@expo-google-fonts/instrument-serif/400Regular';
-import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif/400Regular_Italic';
-import { Jost_400Regular } from '@expo-google-fonts/jost/400Regular';
-import { Jost_500Medium } from '@expo-google-fonts/jost/500Medium';
+import { BricolageGrotesque_400Regular } from '@expo-google-fonts/bricolage-grotesque/400Regular';
+import { BricolageGrotesque_500Medium } from '@expo-google-fonts/bricolage-grotesque/500Medium';
+import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold';
 import { Platform } from 'react-native';
 import { claimCorner, listCorners } from './src/lib/api';
 import { isConfigured } from './src/lib/config';
@@ -51,7 +50,7 @@ async function claimFromLink(): Promise<boolean> {
 
 export default function App() {
   const t = useTheme();
-  const [fontsReady] = useFonts({ InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic, Jost_400Regular, Jost_500Medium });
+  const [fontsReady] = useFonts({ BricolageGrotesque_400Regular, BricolageGrotesque_500Medium, BricolageGrotesque_800ExtraBold });
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [corners, setCorners] = useState<Corner[]>([]);
   const [screen, setScreen] = useState<Screen>({ name: 'corners' });
@@ -85,7 +84,7 @@ export default function App() {
       </View>
     );
   } else if (state === 'loading' || !fontsReady) {
-    body = <ActivityIndicator accessibilityLabel="Loading" color={t.sage} style={{ marginTop: 80 }} />;
+    body = <ActivityIndicator accessibilityLabel="Loading" color={t.ink} style={{ marginTop: 80 }} />;
   } else if (state === 'error') {
     body = (
       <View style={{ gap: 12 }}>
@@ -132,10 +131,10 @@ export default function App() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.paper }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.ground }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 24, paddingBottom: 56, maxWidth: 444, width: '100%', alignSelf: 'center', gap: 28 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <Text style={{ fontFamily: fontsReady ? fonts.serifItalic : undefined, fontSize: 26, color: t.ink }}>nopa</Text>
+          <Text style={{ fontFamily: fontsReady ? fonts.display : undefined, fontSize: 30, letterSpacing: -0.9, color: t.ink }}>nopa</Text>
           {state === 'ready' && screen.name === 'corner' && corners.length > 0 ? (
             <Button label="another goal" kind="text" onPress={() => setScreen({ name: 'create' })} style={{ minHeight: 30 }} />
           ) : null}

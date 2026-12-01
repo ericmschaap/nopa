@@ -79,7 +79,7 @@ export function CornerScreen(props: {
       </View>
     );
   }
-  if (sessions === null || streak === null) return <ActivityIndicator accessibilityLabel="Loading" color={t.sage} style={{ marginTop: 80 }} />;
+  if (sessions === null || streak === null) return <ActivityIndicator accessibilityLabel="Loading" color={t.ink} style={{ marginTop: 80 }} />;
 
   const todaySession = sessions.find((s) => s.day === today) ?? null;
   const waitingNow = openNow(sessions, notes, today);
@@ -187,7 +187,7 @@ export function CornerScreen(props: {
         <Moment>Your circle</Moment>
         <Body soft>Send this link to the people close to you, in your group chat or one by one. They pick a training day and leave a few words or a voice message. No app, no account.</Body>
         <Button label={copied === 'share' ? 'Link copied' : 'Send your link'} kind="main" onPress={share} />
-        <Text testID="share-link" selectable style={{ fontFamily: fonts.sans, fontSize: 14, color: t.pencil, textAlign: 'center' }}>{link}</Text>
+        <Text testID="share-link" selectable style={{ fontFamily: fonts.text, fontSize: 14, color: t.muted, textAlign: 'center' }}>{link}</Text>
         {ask === 'new-link' ? (
           <View style={{ gap: 6 }}>
             <Body soft>The old link stops working at once. Only people you send the new one to can leave messages.</Body>
