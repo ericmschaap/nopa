@@ -239,6 +239,14 @@ isOneToOne: false
 "new_share_token":
 { Args: { "p_corner_id": string }; Returns: string
                            },
+"nopa_cron_settings":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "cron_secret": string,"vapid_private": string,"vapid_public": string
+            }[]
+                           },
+"nopa_save_vapid":
+{ Args: { "p_private": string,"p_public": string }; Returns: undefined
+                           },
 "nudge_sent":
 { Args: { "p_local_day": string,"p_subscription_id": string }; Returns: undefined
                            },
@@ -275,6 +283,9 @@ isOneToOne: false
                            },
 "submit_note":
 { Args: { "p_audio_path": string,"p_duration_ms": number,"p_sender_name": string,"p_session_id"?: string,"p_token": string }; Returns: string
+                           },
+"vapid_public_key":
+{ Args: Record<PropertyKey, never>; Returns: string
                            }
           }
           Enums: {

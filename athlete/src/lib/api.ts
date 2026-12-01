@@ -114,6 +114,13 @@ export async function claimCorner(ownerToken: string): Promise<void> {
   if (error) throw error;
 }
 
+/** The public key the morning message subscribes with; null until the server has made one. */
+export async function vapidPublicKey(): Promise<string | null> {
+  const { data, error } = await supabase.rpc('vapid_public_key');
+  if (error) throw error;
+  return (data as string | null) ?? null;
+}
+
 export async function savePushSubscription(sub: { endpoint: string; p256dh: string; auth: string }, timeZone: string): Promise<void> {
   const { error } = await supabase.rpc('save_push_subscription', {
     p_endpoint: sub.endpoint, p_p256dh: sub.p256dh, p_auth: sub.auth, p_time_zone: timeZone,
