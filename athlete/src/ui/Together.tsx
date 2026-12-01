@@ -11,11 +11,11 @@ export function Together(props: { streak: Streak }) {
     <View testID="together" style={{ gap: 6 }}>
       <View style={{ flexDirection: 'row', gap: 7, flexWrap: 'wrap' }}>
         {weekDots(props.streak.streakWeeks, props.streak.thisWeekKept).map((on, i) => (
-          <View key={i} style={{ width: 12, height: 12, borderRadius: 6, borderWidth: 1.5, borderColor: t.sage, backgroundColor: on ? t.sage : 'transparent' }} />
+          <View key={i} style={{ width: 12, height: 12, borderRadius: 6, borderWidth: 1.5, borderColor: t.ink, backgroundColor: on ? t.ink : 'transparent' }} />
         ))}
       </View>
-      <Text testID="together-head" style={{ fontFamily: fonts.serif, fontSize: 26, lineHeight: 30, color: t.ink }}>{head}</Text>
-      <Text testID="together-sub" style={{ fontFamily: fonts.sans, fontSize: 17, lineHeight: 25, color: t.pencil }}>{sub}</Text>
+      <Text testID="together-head" style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 30, color: t.ink }}>{head}</Text>
+      <Text testID="together-sub" style={{ fontFamily: fonts.text, fontSize: 17, lineHeight: 25, color: t.muted }}>{sub}</Text>
     </View>
   );
 }

@@ -1,15 +1,13 @@
 import { useColorScheme } from 'react-native';
+import { colors } from './tokens';
 
-const light = { paper: '#f7f4ec', ink: '#2d2c27', pencil: '#85817a', rule: '#e3ded2', sage: '#6c7a60', red: '#9c4a38' };
-const dark: typeof light = { paper: '#1e1d19', ink: '#efebe2', pencil: '#a8a396', rule: '#3a3832', sage: '#adbaa0', red: '#e0937f' };
+/** The L1 identity (see design/tokens.mjs): lavender ground, plum cards, lime actions. */
+export type Theme = { [K in keyof typeof colors.light]: string };
+export const useTheme = (): Theme => (useColorScheme() === 'dark' ? colors.dark : colors.light);
 
-export type Theme = typeof light;
-export const useTheme = (): Theme => (useColorScheme() === 'dark' ? dark : light);
-
-/** Loaded in App.tsx. Serif for names and moments, sans for everything else. */
+/** Loaded in App.tsx. One family, Bricolage Grotesque: 800 for display, 500 for buttons and labels, 400 for text. */
 export const fonts = {
-  serif: 'InstrumentSerif_400Regular',
-  serifItalic: 'InstrumentSerif_400Regular_Italic',
-  sans: 'Jost_400Regular',
-  sansMedium: 'Jost_500Medium',
+  display: 'BricolageGrotesque_800ExtraBold',
+  medium: 'BricolageGrotesque_500Medium',
+  text: 'BricolageGrotesque_400Regular',
 };

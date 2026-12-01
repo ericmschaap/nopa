@@ -4,11 +4,14 @@ import type { NoteRow } from '../lib/api';
 import { playClip, type Clip } from '../lib/clip';
 import { Body, Button, Oops } from './kit';
 import { fonts, useTheme } from './theme';
+import { radius } from './tokens';
 
+/** The sticker on a card: the sender's first letter. */
+const initial = (name: string) => (name.trim()[0] ?? '·').toUpperCase();
 const mmss = (ms: number) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 /**
- * Messages as cards. A written one opens on tap, a voice one plays on tap. Opening either
+ * Messages as plum cards with the sender's initial on a lime sticker. A written one opens on tap, a voice one plays on tap. Opening either
  * counts as opened (for the sender and for the streak).
  */
 export function Messages(props: {
@@ -61,27 +64,32 @@ export function Messages(props: {
       {props.notes.map((n) => {
         const shown = n.kind === 'text' && (read.has(n.id) || !!n.heard_at);
         return (
-          <View key={n.id} testID={`card-${n.id}`} style={{ borderTopWidth: 1, borderTopColor: t.rule, paddingVertical: 16, gap: 8 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <Text style={{ fontFamily: fonts.serif, fontSize: 26, lineHeight: 30, color: t.ink }}>{n.sender_name}</Text>
-              <Text style={{ fontFamily: fonts.sans, fontSize: 14, color: n.heard_at ? t.pencil : t.sage }}>
-                {n.kind === 'voice' ? `voice · ${mmss(n.duration_ms ?? 0)}` : 'written'}{n.heard_at ? '' : ' · new'}
-              </Text>
+          <View key={n.id} testID={`card-${n.id}`} style={{ backgroundColor: t.card, borderRadius: radius.card, padding: 16, marginBottom: 12, gap: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.action, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontFamily: fonts.display, fontSize: 20, color: t.onAction }}>{initial(n.sender_name)}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 26, letterSpacing: -0.4, color: t.onCard }}>{n.sender_name}</Text>
+                <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: n.heard_at ? t.onCard : t.action, opacity: n.heard_at ? 0.7 : 1 }}>
+                  {n.kind === 'voice' ? `voice · ${mmss(n.duration_ms ?? 0)}` : 'written'}{n.heard_at ? '' : ' · new'}
+                </Text>
+              </View>
             </View>
             {n.kind === 'text' ? (
-              shown ? <Body testID={`body-${n.id}`}>{n.body}</Body> : <Button label="Read" kind="main" onPress={() => open(n)} />
+              shown ? <Body testID={`body-${n.id}`} style={{ color: t.onCard }}>{n.body}</Body> : <Button label="Read" kind="main" onPress={() => open(n)} />
             ) : (
-              <Button label={playing === n.id ? 'Stop' : n.heard_at ? 'Play again' : 'Play'} kind={n.heard_at ? 'plain' : 'main'}
+              <Button label={playing === n.id ? 'Stop' : n.heard_at ? 'Play again' : 'Play'} kind={n.heard_at ? 'plain' : 'main'} onCard
                 onPress={() => (playing === n.id ? stop() : play(n))} />
             )}
             {confirm === n.id ? (
               <View style={{ flexDirection: 'row', gap: 16, justifyContent: 'center', alignItems: 'center' }}>
-                <Body soft>Remove it for good?</Body>
-                <Button label="remove" kind="text" onPress={() => { setConfirm(null); void props.onRemove(n).catch(() => setError("That couldn't be removed. Try again.")); }} />
-                <Button label="keep" kind="text" onPress={() => setConfirm(null)} />
+                <Body style={{ color: t.onCard }}>Remove it for good?</Body>
+                <Button label="remove" kind="text" onCard onPress={() => { setConfirm(null); void props.onRemove(n).catch(() => setError("That couldn't be removed. Try again.")); }} />
+                <Button label="keep" kind="text" onCard onPress={() => setConfirm(null)} />
               </View>
             ) : (
-              <Button label="remove this message" kind="text" onPress={() => setConfirm(n.id)} style={{ minHeight: 32 }} />
+              <Button label="remove this message" kind="text" onCard onPress={() => setConfirm(n.id)} style={{ minHeight: 32 }} />
             )}
           </View>
         );

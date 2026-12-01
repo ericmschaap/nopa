@@ -3,6 +3,7 @@
   "private": true,
   "description": "Nopa: your people, on the days you train.",
   "scripts": {
+    "tokens": "node scripts/tokens.mjs",
     "db:start": "supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,mailpit,postgres-meta,supavisor",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
