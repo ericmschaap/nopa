@@ -2,7 +2,7 @@
 
 /** The message that goes with the link, in the athlete's voice. */
 export function shareMessage(goal: string, link: string): string {
-  return `I'm working towards ${goal}, and I'd love you to share the journey with me. On Nopa you can pick one of my training days and leave me a message or a voice note. I'll open it that morning, before I head out. The ordinary days are the ones that count, and hearing from you makes them lighter. No app or account needed, just this link: ${link}`;
+  return `I'm working towards ${goal}, and I'd love you to share the journey with me. On Nopa you can pick one of my training days and leave me a message or a voice note. I'll open it that morning, before I head out. Hearing from you will help me through an early session on a grey Tuesday morning. No app or account needed, just this link: ${link}`;
 }
 
 export type ShareTarget = { key: 'whatsapp' | 'messages' | 'email'; label: string; url: string };
