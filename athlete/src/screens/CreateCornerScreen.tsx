@@ -47,7 +47,9 @@ export function CreateCornerScreen(props: { first: boolean; onCreated: (c: Corne
           <Text style={{ fontFamily: fonts.text, fontSize: 15, color: t.muted, marginBottom: 6 }}>The day</Text>
           <input type="date" aria-label="The day" value={year && month && day ? `${year.padStart(4, '0')}-${month.padStart(2, '0')}-${day.padStart(2, '0')}` : ''}
             onChange={(e) => { const [y = '', m = '', d = ''] = e.currentTarget.value.split('-'); setYear(y); setMonth(m); setDay(d); }}
-            style={{ fontFamily: fonts.text, fontSize: 17, color: t.ink, background: t.soft, border: 0, borderRadius: radius.field, padding: '12px 16px', minHeight: 50, width: '100%', boxSizing: 'border-box', colorScheme: 'light dark' }} />
+            style={{ fontFamily: fonts.text, fontSize: 17, color: t.ink, background: t.soft, border: 0, borderRadius: radius.field, padding: '12px 16px', minHeight: 50, width: '100%', boxSizing: 'border-box', colorScheme: 'light dark',
+              // iPhone Safari gives a date field its own minimum width and look, which pushed it past the screen edge.
+              display: 'block', minWidth: 0, maxWidth: '100%', WebkitAppearance: 'none', appearance: 'none', textAlign: 'left', lineHeight: '26px' }} />
         </View>
       ) : (
         <View style={{ flexDirection: 'row', gap: 14 }}>

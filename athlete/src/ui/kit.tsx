@@ -67,3 +67,25 @@ export function Rule() {
   const t = useTheme();
   return <View style={{ height: 2, borderRadius: 1, backgroundColor: t.line }} />;
 }
+
+/** A soft panel holding a list of rows: the quieter things you can do with a goal. */
+export function Panel(props: { children: ReactNode; testID?: string }) {
+  const t = useTheme();
+  return <View testID={props.testID} style={{ backgroundColor: t.soft, borderRadius: radius.card, paddingHorizontal: 18, paddingVertical: 4 }}>{props.children}</View>;
+}
+
+/** One row in a Panel: a label, an optional quiet line under it, and an arrow. `first` drops the hairline above it. */
+export function Row(props: { label: string; sub?: string; onPress: () => void; danger?: boolean; first?: boolean; disabled?: boolean; testID?: string; /** Shown instead of the label after a tap (e.g. "Copied"). */ done?: string }) {
+  const t = useTheme();
+  const colour = props.danger ? t.alert : t.ink;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={props.label} testID={props.testID} disabled={props.disabled} onPress={props.onPress}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, paddingVertical: 12, borderTopWidth: props.first ? 0 : 2, borderTopColor: t.line, opacity: props.disabled ? 0.45 : pressed ? 0.6 : 1 })}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ fontFamily: fonts.medium, fontSize: 17, lineHeight: 22, color: colour }}>{props.done ?? props.label}</Text>
+        {props.sub ? <Text style={{ fontFamily: fonts.text, fontSize: 14, lineHeight: 19, color: t.muted }}>{props.sub}</Text> : null}
+      </View>
+      <Text style={{ fontFamily: fonts.display, fontSize: 20, color: colour }}>{props.done ? '✓' : '→'}</Text>
+    </Pressable>
+  );
+}
