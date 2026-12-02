@@ -7,6 +7,7 @@ import {
 import { config } from '../lib/config';
 import { daysUntil, formatDate, ownLink, shareLink, type Corner } from '../lib/corner';
 import { circleLine, circlePeople } from '../lib/avatar';
+import { shareMessage, shareTargets } from '../lib/shareTargets';
 import { heardOutbox } from '../lib/heard';
 import {
   closedFor, dayLabel, dotsByDay, howLong, isoDay, KINDS, KIND_TITLE, openedOn, openNow, USUAL_MINUTES, waitingLine,
@@ -133,8 +134,15 @@ export function CornerScreen(props: {
     setTimeout(() => setCopied(null), 2500);
   }
   async function share() {
-    if (Platform.OS === 'web') return copy('share', link);
-    await Share.share({ message: `I'm working towards ${corner.name}. Pick one of my training days and leave me a few words or a voice message. I'll open it that morning: ${link}` });
+    const message = shareMessage(corner.name, link);
+    if (Platform.OS !== 'web') { await Share.share({ message }); return; }
+    // On a phone browser: the phone's own share sheet (WhatsApp, Instagram, Messages, …). Elsewhere: copy.
+    const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { share?: (d: { text: string }) => Promise<void> }) : null;
+    const touch = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+    if (nav?.share && touch) {
+      try { await nav.share({ text: message }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; }
+    }
+    await copy('share', link);
   }
   const toggleNudge = () => act(async () => setNudge(await (nudge === 'on' ? turnNudgeOff() : turnNudgeOn())), "The morning message couldn't be set up. Try again.");
 
@@ -200,8 +208,16 @@ export function CornerScreen(props: {
         <Moment>Your circle</Moment>
         <CircleRow people={circlePeople(corner.athlete_name, notes)} />
         <Text testID="circle-names" style={{ fontFamily: fonts.medium, fontSize: 15, color: t.ink }}>{circleLine(circlePeople(corner.athlete_name, notes))}</Text>
-        <Body soft>Send this link to the people close to you, in your group chat or one by one. They pick a training day and leave a few words or a voice message. No app, no account.</Body>
+        <Text style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 26, letterSpacing: -0.4, color: t.ink, marginTop: 6 }}>You show up for your goal. They show up for you.</Text>
+        <Body soft>Nopa is for the days nobody sees: the early alarm, the rainy Tuesday, the run you almost skipped. Send your link to the few people who know you best, and they show up for those days in their own words and voices.</Body>
         <Button label={copied === 'share' ? 'Link copied' : 'Send your link'} kind="main" onPress={share} />
+        <View testID="share-targets" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+          {shareTargets(corner.name, link).map((x) => (
+            <Button key={x.key} label={x.label} onPress={() => void Linking.openURL(x.url)} style={{ minHeight: 46, paddingHorizontal: 12, flexGrow: 1, flexBasis: '40%' }} />
+          ))}
+          <Button label={copied === 'copy' ? 'Copied' : 'Copy link'} onPress={() => copy('copy', link)} style={{ minHeight: 46, paddingHorizontal: 12, flexGrow: 1, flexBasis: '40%' }} />
+        </View>
+        <Body soft style={{ fontSize: 15, lineHeight: 21, textAlign: 'center' }}>Your friends don't need the app or an account. The link opens in their phone's browser.</Body>
         <Text testID="share-link" selectable style={{ fontFamily: fonts.text, fontSize: 14, color: t.muted, textAlign: 'center' }}>{link}</Text>
         {ask === 'new-link' ? (
           <View style={{ gap: 6 }}>
