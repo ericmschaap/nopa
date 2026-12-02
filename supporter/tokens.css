@@ -3,6 +3,7 @@
   --ground: #C9B6FF; --ink: #24123F; --muted: #4E3D6E; --line: #B7A1F7; --soft: #D9CBFF; --card: #24123F; --on-card: #F3EEFF; --action: #D6F04A; --on-action: #24123F; --alert: #8A0F33;
   --font: "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", sans-serif;
   --radius-card: 28px; --radius-pill: 40px; --radius-field: 18px;
+  --avatar-1: #D6F04A; --on-avatar-1: #24123F; --avatar-2: #FF9EC7; --on-avatar-2: #24123F; --avatar-3: #8FD3FF; --on-avatar-3: #24123F; --avatar-4: #FFB65C; --on-avatar-4: #24123F; --avatar-5: #7FE3B8; --on-avatar-5: #24123F; --avatar-6: #FFE45C; --on-avatar-6: #24123F;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {

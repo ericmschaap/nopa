@@ -38,6 +38,10 @@ function addWebAppLinks() {
   const m = document.createElement('meta');
   m.name = 'apple-mobile-web-app-capable'; m.content = 'yes';
   document.head.appendChild(m);
+  // iPhone Safari centres a date field's value and adds its own padding; line it up with the other fields.
+  const st = document.createElement('style');
+  st.textContent = 'input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}input[type=date]::-webkit-datetime-edit{padding:0}';
+  document.head.appendChild(st);
 }
 
 /** "Your own link" (?own=<token>): bring that goal to this browser, then tidy the address. */
