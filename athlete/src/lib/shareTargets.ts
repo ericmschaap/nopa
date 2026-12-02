@@ -2,7 +2,7 @@
 
 /** The message that goes with the link, in the athlete's voice. */
 export function shareMessage(goal: string, link: string): string {
-  return `I'm working towards ${goal}. Would you be in my circle? Pick one of my training days and leave me a message or a voice note on Nopa. I'll open it that morning. No app or account needed: ${link}`;
+  return `I'm working towards ${goal}, and I'd love you to share the journey with me. On Nopa you can pick one of my training days and leave me a message or a voice note. I'll open it that morning, before I head out. The ordinary days are the ones that count, and hearing from you makes them lighter. No app or account needed, just this link: ${link}`;
 }
 
 export type ShareTarget = { key: 'whatsapp' | 'messages' | 'email'; label: string; url: string };
@@ -16,6 +16,6 @@ export function shareTargets(goal: string, link: string): ShareTarget[] {
   return [
     { key: 'whatsapp', label: 'WhatsApp', url: `https://wa.me/?text=${text}` },
     { key: 'messages', label: 'Messages', url: `sms:?&body=${text}` },
-    { key: 'email', label: 'Email', url: `mailto:?subject=${encodeURIComponent(`Be in my circle for ${goal}`)}&body=${text}` },
+    { key: 'email', label: 'Email', url: `mailto:?subject=${encodeURIComponent(`Share the journey to ${goal} with me`)}&body=${text}` },
   ];
 }
