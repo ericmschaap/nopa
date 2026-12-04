@@ -22,6 +22,10 @@ export function Messages(props: {
   onReplied: () => void;
   onOpened: (note: NoteRow) => void;
   onRemove: (note: NoteRow) => Promise<void>;
+  /** Hide it: out of Today, kept under "Hidden" to bring back. */
+  onHide: (note: NoteRow) => Promise<void>;
+  /** Remove the sender: everything they sent goes and they can't send again. */
+  onRemoveSender: (note: NoteRow) => Promise<void>;
 }) {
   const t = useTheme();
   const [read, setRead] = useState<Set<string>>(new Set());
@@ -51,6 +55,11 @@ export function Messages(props: {
       setError("That message didn't play. Check your connection and try again.");
     }
     setPlaying((p) => (p === n.id ? null : p));
+  }
+  function choose(n: NoteRow, action: (note: NoteRow) => Promise<void>) {
+    setConfirm(null);
+    if (playing === n.id) stop();
+    void action(n).catch(() => setError("That didn't work. Check your connection and try again."));
   }
   function stop() { queue.current = []; clip.current?.stop(); setPlaying(null); }
   function open(n: NoteRow) {
@@ -86,13 +95,17 @@ export function Messages(props: {
             )}
             {n.heard_at ? <ThankReply cornerId={props.cornerId} note={n} reply={props.replies[n.id] ?? null} onChanged={props.onReplied} /> : null}
             {confirm === n.id ? (
-              <View style={{ flexDirection: 'row', gap: 16, justifyContent: 'center', alignItems: 'center' }}>
-                <Body style={{ color: t.onCard }}>Remove it for good?</Body>
-                <Button label="remove" kind="text" onCard onPress={() => { setConfirm(null); void props.onRemove(n).catch(() => setError("That couldn't be removed. Try again.")); }} />
-                <Button label="keep" kind="text" onCard onPress={() => setConfirm(null)} />
+              <View testID={`choices-${n.id}`} style={{ gap: 2, alignItems: 'center' }}>
+                <Body style={{ color: t.onCard }}>Not for you right now?</Body>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, justifyContent: 'center' }}>
+                  <Button label="hide it" kind="text" onCard onPress={() => choose(n, props.onHide)} />
+                  <Button label="remove it" kind="text" onCard onPress={() => choose(n, props.onRemove)} />
+                  <Button label={`remove ${n.sender_name} from your circle`} kind="text" onCard onPress={() => choose(n, props.onRemoveSender)} />
+                  <Button label="keep it" kind="text" onCard onPress={() => setConfirm(null)} />
+                </View>
               </View>
             ) : (
-              <Button label="remove this message" kind="text" onCard onPress={() => setConfirm(n.id)} style={{ minHeight: 32 }} />
+              <Button label="hide or remove" kind="text" onCard onPress={() => setConfirm(n.id)} style={{ minHeight: 32 }} />
             )}
           </View>
         );
