@@ -164,3 +164,5 @@ laptop. For live use, the free options checked on 1 Dec 2026:
 Recommendation: rules now; then, if the local results meet the targets, the classifier and
 Whisper on Oracle's free VM in Frankfurt, failing open (shown after an hour) if it is gone.
 Hetzner (~€9/month) only with Eric's OK.
+
+How this grows to pro athletes and a fan tier: [`016-screening-at-scale`](../016-screening-at-scale/proposal.md).

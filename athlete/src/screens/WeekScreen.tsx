@@ -9,7 +9,7 @@ import { fonts, useTheme } from '../ui/theme';
 const NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /** Which days you train and what kind of day each is. Tap a day's kind or length to change it. */
-export function WeekScreen(props: { corner: Corner; canCancel: boolean; onDone: () => void }) {
+export function WeekScreen(props: { corner: Corner; canCancel: boolean; onDone: () => void; onImport: () => void }) {
   const t = useTheme();
   const [week, setWeek] = useState<UsualWeek>(DEFAULT_WEEK);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +47,7 @@ export function WeekScreen(props: { corner: Corner; canCancel: boolean; onDone: 
       <View style={{ gap: 10 }}>
         <Title>Your usual week</Title>
         <Body soft>Here is a starting point, not a plan we know about you. Tap a day to change it: rest, an easy one, a hard one or a long one. It fills your calendar up to your goal, and you can change any single day later.</Body>
+        <Button label="already have a plan in Garmin, Runna or a calendar? bring it in" kind="text" onPress={props.onImport} style={{ alignSelf: 'flex-start' }} />
       </View>
       <View style={{ borderTopWidth: 1, borderTopColor: t.line }}>
         {week.map((d, i) => (

@@ -7,6 +7,7 @@ import {
 } from '../lib/api';
 import { config } from '../lib/config';
 import { daysUntil, formatDate, ownLink, shareLink, type Corner } from '../lib/corner';
+import { circleLine, circlePeople } from '../lib/avatar';
 import { heardOutbox } from '../lib/heard';
 import {
   closedFor, dayLabel, dotsByDay, howLong, isoDay, KINDS, KIND_TITLE, openedOn, openNow, USUAL_MINUTES, waitingLine,
@@ -15,11 +16,13 @@ import {
 import { nudgeState, turnNudgeOff, turnNudgeOn, type NudgeState } from '../lib/push';
 import type { Streak } from '../lib/streak';
 import { Calendar, type CalendarDay } from '../ui/Calendar';
-import { Body, Button, Moment, Oops, Rule, Title } from '../ui/kit';
+import { Body, Button, Moment, Oops, Panel, Row, Rule, Title } from '../ui/kit';
+import { CircleRow } from '../ui/Avatar';
 import { Held, KeptOut } from '../ui/KeptOut';
 import { Messages } from '../ui/Messages';
 import { Together } from '../ui/Together';
 import { fonts, useTheme } from '../ui/theme';
+import { radius } from '../ui/tokens';
 
 const FULL_DAY = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -41,6 +44,7 @@ export function CornerScreen(props: {
   /** Show a way back to the list (there is more than one goal). */
   onBack: (() => void) | null;
   onWeek: () => void;
+  onImport: () => void;
   onChanged: (corner: Corner) => void;
   onDeleted: () => void;
 }) {
@@ -222,6 +226,8 @@ export function CornerScreen(props: {
       <Rule />
       <View style={{ gap: 10 }}>
         <Moment>Your circle</Moment>
+        <CircleRow people={circlePeople(corner.athlete_name, notes)} />
+        <Text testID="circle-names" style={{ fontFamily: fonts.medium, fontSize: 15, color: t.ink }}>{circleLine(circlePeople(corner.athlete_name, notes))}</Text>
         <Body soft>Send this link to the people close to you, in your group chat or one by one. They pick a training day and leave a few words or a voice message. No app, no account.</Body>
         <Button label={copied === 'share' ? 'Link copied' : 'Send your link'} kind="main" onPress={share} />
         <Text testID="share-link" selectable style={{ fontFamily: fonts.text, fontSize: 14, color: t.muted, textAlign: 'center' }}>{link}</Text>
@@ -264,24 +270,36 @@ export function CornerScreen(props: {
 
       <Rule />
       <View style={{ gap: 10 }}>
-        <Moment>Your own link</Moment>
-        <Body soft>There is no account. This private link opens your goal on another phone or computer, or after you clear your browser. Keep it somewhere safe, and don't share it.</Body>
-        <Button label={copied === 'own' ? 'Copied' : 'Copy your own link'} onPress={() => copy('own', ownLink(appUrl(), corner.owner_token))} />
+        <Moment>Your plan</Moment>
+        <Panel testID="plan-panel">
+          <Row first label="Set your usual week" sub="The days you usually train" onPress={props.onWeek} />
+          <Row label="Bring in your plan from a calendar" sub="From a training app or a calendar file" onPress={props.onImport} />
+          <Row label="Look for new messages" onPress={refresh} />
+        </Panel>
       </View>
 
-      <Rule />
-      <View style={{ gap: 4 }}>
-        <Button label="set your usual week" kind="text" onPress={props.onWeek} />
-        <Button label="look for new messages" kind="text" onPress={refresh} />
-        {feedbackUrl() ? <Button label="tell us what would make Nopa better" kind="text" onPress={() => void Linking.openURL(feedbackUrl())} /> : null}
-        {ask === 'delete' ? (
-          <View style={{ gap: 6, marginTop: 6 }}>
-            <Body soft>This deletes {corner.name}, its calendar and every message in it, for good. Your link stops working.</Body>
-            <Button label="Delete this goal" danger kind="main" disabled={busy} onPress={() => act(async () => { await deleteCorner(corner.id); props.onDeleted(); }, saveError)} />
-            <Button label="keep it" kind="text" onPress={() => setAsk(null)} />
-          </View>
-        ) : <Button label="delete this goal" kind="text" onPress={() => setAsk('delete')} />}
+      <View style={{ gap: 10 }}>
+        <Moment>Keep this goal</Moment>
+        <Body soft>Nopa has no sign-up yet, so your goal lives in this browser. Your own link is the key to it: it opens the goal on a laptop or a new phone, or if this browser ever forgets it. Keep it somewhere safe and don't share it.</Body>
+        <Panel testID="keep-panel">
+          <Row first label="Copy your own link" done={copied === 'own' ? 'Copied' : undefined} onPress={() => copy('own', ownLink(appUrl(), corner.owner_token))} />
+          {ask === 'delete' ? (
+            <View style={{ gap: 8, paddingVertical: 14, borderTopWidth: 2, borderTopColor: t.line }}>
+              <Body soft>This deletes {corner.name}, its calendar and every message in it, for good. Your links stop working.</Body>
+              <Button label="Delete this goal" danger kind="main" disabled={busy} onPress={() => act(async () => { await deleteCorner(corner.id); props.onDeleted(); }, saveError)} />
+              <Button label="keep it" kind="text" onPress={() => setAsk(null)} />
+            </View>
+          ) : <Row label="Delete this goal" sub="It and every message, for good" danger onPress={() => setAsk('delete')} />}
+        </Panel>
       </View>
+
+      {feedbackUrl() ? (
+        <View testID="feedback-card" style={{ backgroundColor: t.card, borderRadius: radius.card, padding: 22, gap: 12 }}>
+          <Text style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 29, letterSpacing: -0.6, color: t.onCard }}>Help shape Nopa</Text>
+          <Body style={{ color: t.onCard, opacity: 0.85 }}>Nopa is new and small. Tell us what you'd change, or which ideas on the list you'd use.</Body>
+          <Button label="Tell us what you think" kind="main" onPress={() => void Linking.openURL(feedbackUrl())} />
+        </View>
+      ) : null}
     </View>
   );
 }

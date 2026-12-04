@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import type { NoteRow, ReplyRow } from '../lib/api';
+import { Avatar } from './Avatar';
 import { ThankReply } from './ThankReply';
 import { playClip, type Clip } from '../lib/clip';
 import { Body, Button, Oops } from './kit';
 import { fonts, useTheme } from './theme';
 import { radius } from './tokens';
 
-/** The sticker on a card: the sender's first letter. */
-const initial = (name: string) => (name.trim()[0] ?? '·').toUpperCase();
 const mmss = (ms: number) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 /**
- * Messages as plum cards with the sender's initial on a lime sticker. A written one opens on tap, a voice one plays on tap. Opening either
+ * Messages as plum cards with the sender's avatar. A written one opens on tap, a voice one plays on tap. Opening either
  * counts as opened (for the sender and for the streak).
  */
 export function Messages(props: {
@@ -80,9 +79,7 @@ export function Messages(props: {
         return (
           <View key={n.id} testID={`card-${n.id}`} style={{ backgroundColor: t.card, borderRadius: radius.card, padding: 16, marginBottom: 12, gap: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.action, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontFamily: fonts.display, fontSize: 20, color: t.onAction }}>{initial(n.sender_name)}</Text>
-              </View>
+              <Avatar name={n.sender_name} size={44} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 26, letterSpacing: -0.4, color: t.onCard }}>{n.sender_name}</Text>
                 <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: n.heard_at ? t.onCard : t.action, opacity: n.heard_at ? 0.7 : 1 }}>

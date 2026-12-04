@@ -26,3 +26,4 @@ export const colors = {
   }
 } as const;
 export const radius = {"card":28,"pill":40,"field":18} as const;
+export const avatar = [["#D6F04A","#24123F"],["#FF9EC7","#24123F"],["#8FD3FF","#24123F"],["#FFB65C","#24123F"],["#7FE3B8","#24123F"],["#FFE45C","#24123F"]] as const;

@@ -119,3 +119,46 @@ test('plan R1: the usual week can be changed later', async ({ page }) => {
   const all = (await admin(`/rest/v1/sessions?corner_id=eq.${corner.id}`)).json;
   expect(all.filter((s) => new Date(s.day + 'T00:00:00Z').getUTCDay() === 2)).toHaveLength(0);
 });
+
+// A calendar as Runna or TrainingPeaks would give it, relative to today.
+function trainingCalendar() {
+  const d = (n) => day(n).replaceAll('-', '');
+  const ev = (n, summary, extra = []) => ['BEGIN:VEVENT', `UID:${n}@test`, `DTSTART;VALUE=DATE:${d(n)}`, `SUMMARY:${summary}`, ...extra, 'END:VEVENT'];
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', ...ev(2, 'Threshold 5×5 min'), ...ev(4, 'Easy run 40 min'), ...ev(6, 'Long run 1:45:00'), ...ev(7, 'Rest day'), 'END:VCALENDAR'].join('\r\n');
+}
+
+test('plan R6: bring in a plan from a calendar file, in one tap', async ({ page }) => {
+  const { corner } = await athleteWithCorner(page);
+  await page.getByRole('button', { name: 'bring in your plan from a calendar' }).click();
+  await expect(page.getByRole('heading', { name: 'Bring in your plan' })).toBeVisible();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'or choose a calendar file (.ics)' }).click();
+  await (await chooser).setFiles({ name: 'plan.ics', mimeType: 'text/calendar', buffer: Buffer.from(trainingCalendar()) });
+  await expect(page.getByTestId('import-done')).toContainText('3 training days are in your calendar.');
+  const rows = (await admin(`/rest/v1/sessions?corner_id=eq.${corner.id}&day=gte.${day(0)}&order=day`)).json;
+  expect(rows.map((s) => [s.day, s.kind, s.minutes])).toEqual([[day(2), 'hard', 45], [day(4), 'easy', 40], [day(6), 'long', 105]]);
+  await page.getByRole('button', { name: 'See your calendar' }).click();
+  await expect(page.getByTestId('together')).toBeVisible();
+});
+
+test('plan R6: bring in a plan from a calendar link, and say so when a link is not a calendar', async ({ page }) => {
+  // The link is fetched by the plan-import edge function; here it answers for it.
+  let body = { ics: trainingCalendar() };
+  await page.route('**/functions/v1/plan-import', (route) => route.fulfill(
+    body.ics ? { status: 200, contentType: 'application/json', body: JSON.stringify(body) } : { status: 422, contentType: 'application/json', body: JSON.stringify(body) },
+  ));
+  const { corner } = await athleteWithCorner(page);
+  await page.getByRole('button', { name: 'bring in your plan from a calendar' }).click();
+
+  await page.getByTestId('import-link').fill('https://example.com/not-a-calendar');
+  body = { error: 'not_a_calendar' };
+  await page.getByRole('button', { name: 'Bring it in' }).click();
+  await expect(page.getByRole('alert')).toContainText('That opens a page, not a calendar.');
+
+  body = { ics: trainingCalendar() };
+  await page.getByTestId('import-link').fill('webcal://www.example.com/plan.ics');
+  await page.getByRole('button', { name: 'Bring it in' }).click();
+  await expect(page.getByTestId('import-done')).toContainText('3 training days are in your calendar.');
+  const rows = (await admin(`/rest/v1/sessions?corner_id=eq.${corner.id}&day=gte.${day(0)}`)).json;
+  expect(rows).toHaveLength(3);
+});

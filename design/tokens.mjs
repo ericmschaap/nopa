@@ -39,3 +39,17 @@ export const font = {
 };
 
 export const radius = { card: 28, pill: 40, field: 18 };
+
+/**
+ * Avatar colours for people in a circle (2 Dec 2026): a person's colour comes from their name,
+ * so it stays the same on every screen. Each pair is [fill, letters]. Bright fills with plum
+ * letters, so they read on lavender, on a plum card and in dark mode alike.
+ */
+export const avatar = [
+  ['#D6F04A', '#24123F'], // lime
+  ['#FF9EC7', '#24123F'], // pink
+  ['#8FD3FF', '#24123F'], // sky
+  ['#FFB65C', '#24123F'], // apricot
+  ['#7FE3B8', '#24123F'], // mint
+  ['#FFE45C', '#24123F'], // sun
+];

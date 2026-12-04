@@ -658,6 +658,49 @@ describe('plan: sessions and messages left for a day', () => {
     assert.equal((await getNote(kept)).session_id, null);
   });
 
+  test('R6: a plan brought in replaces the plan from today, keeping messages on days that stay', async () => {
+    const a = await newAthlete();
+    const corner = await seedCorner(a, { finish_date: day(30) });
+    const past = await seedSession(corner, -3, 'easy', 30);
+    const stays = await seedSession(corner, 2, 'easy', 30);
+    const goes = await seedSession(corner, 3, 'hard', 45);
+    const kept = await sendNote(corner, 'Anna', { sessionId: stays.id });
+    const moved = await sendNote(corner, 'Ben', { sessionId: goes.id });
+    const r = await rpc('import_plan', {
+      p_corner_id: corner.id, p_from: day(0),
+      p_sessions: [
+        { day: day(2), kind: 'long', minutes: 110 },
+        { day: day(5), kind: 'hard', minutes: 45 },
+        { day: day(5), kind: 'easy', minutes: 30 },
+        { day: day(40), kind: 'easy', minutes: 30 }, // after the finish day
+      ],
+    }, as(a));
+    assert.equal(r.ok, true, JSON.stringify(r.json));
+    assert.equal(r.json, 2);
+    const sessions = await mine(a, corner);
+    assert.deepEqual(sessions.map((s) => [s.day, s.kind, s.minutes]), [[day(-3), 'easy', 30], [day(2), 'long', 110], [day(5), 'easy', 30]]);
+    assert.equal(sessions[0].id, past.id);
+    assert.equal(sessions[1].id, stays.id);
+    assert.equal((await getNote(kept)).session_id, stays.id);
+    assert.equal((await getNote(moved)).session_id, null);
+  });
+
+  test('R6: bringing in nothing in range changes nothing, and only the owner can bring in a plan', async () => {
+    const [a, b] = [await newAthlete(), await newAthlete()];
+    const corner = await seedCorner(a, { finish_date: day(30) });
+    await seedSession(corner, 2, 'easy', 30);
+    const empty = await rpc('import_plan', { p_corner_id: corner.id, p_from: day(0), p_sessions: [{ day: day(60), kind: 'easy', minutes: 30 }] }, as(a));
+    assert.equal(empty.ok, false);
+    assert.match(empty.json.message, /nothing_to_import/);
+    const bad = await rpc('import_plan', { p_corner_id: corner.id, p_from: day(0), p_sessions: [{ day: day(3), kind: 'sprint', minutes: 30 }] }, as(a));
+    assert.equal(bad.ok, false);
+    const other = await rpc('import_plan', { p_corner_id: corner.id, p_from: day(0), p_sessions: [{ day: day(3), kind: 'easy', minutes: 30 }] }, as(b));
+    assert.equal(other.ok, false);
+    const anon = await rpc('import_plan', { p_corner_id: corner.id, p_from: day(0), p_sessions: [{ day: day(3), kind: 'easy', minutes: 30 }] });
+    assert.equal(anon.ok, false);
+    assert.deepEqual((await mine(a, corner)).map((s) => s.day), [day(2)]);
+  });
+
   test('corners R1: the athlete gives a first name with the goal, and the link shows it', async () => {
     const a = await newAthlete();
     const r = await api('/rest/v1/corners', { ...as(a), method: 'POST', body: { name: 'A long ride', finish_date: '2027-05-01', athlete_name: 'Sam' }, headers: { prefer: 'return=representation' } });
@@ -779,6 +822,49 @@ describe('message-safety: the athlete stays in control', () => {
     for (let i = 0; i < 100; i++) await sendText(busy, `F${i}`, 'hi', { createdAt: new Date(Date.now() - 2 * 3600e3).toISOString() });
     const full = await rpc('submit_message', { p_token: busy.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Z', p_body: 'hi' });
     assert.match(full.json.message, /^too_many_messages$/);
+  });
+});
+
+describe('early access: the front door list', () => {
+  const email = () => `Test.${Date.now()}.${Math.random().toString(36).slice(2)}@Example.com`;
+
+  test('anyone can join with an email, stored lower-case with the time they agreed', async () => {
+    const e = email();
+    const r = await rpc('join_early_access', { p_email: `  ${e} ` });
+    assert.equal(r.ok, true);
+    const rows = await admin(`/rest/v1/early_access?email=eq.${encodeURIComponent(e.toLowerCase())}&select=*`);
+    assert.equal(rows.json.length, 1);
+    assert.ok(rows.json[0].consented_at);
+    assert.equal(rows.json[0].source, 'front-door');
+  });
+
+  test('joining twice is accepted and keeps one row', async () => {
+    const e = email();
+    assert.equal((await rpc('join_early_access', { p_email: e })).ok, true);
+    assert.equal((await rpc('join_early_access', { p_email: e })).ok, true);
+    const rows = await admin(`/rest/v1/early_access?email=eq.${encodeURIComponent(e.toLowerCase())}&select=email`);
+    assert.equal(rows.json.length, 1);
+  });
+
+  test('something that is not an email is refused', async () => {
+    for (const bad of ['', 'nope', 'a@b', 'two words@x.com']) {
+      const r = await rpc('join_early_access', { p_email: bad });
+      assert.equal(r.ok, false, `accepted "${bad}"`);
+      assert.match(r.json.message, /email_invalid/);
+    }
+  });
+
+  test('nobody can read, change or delete the list through the API', async () => {
+    await rpc('join_early_access', { p_email: email() });
+    const read = await api('/rest/v1/early_access?select=*');
+    assert.ok(!read.ok || read.json.length === 0, 'anon can read early_access');
+    const athlete = await newAthlete();
+    const asAthlete = await api('/rest/v1/early_access?select=*', { token: athlete.token });
+    assert.ok(!asAthlete.ok || asAthlete.json.length === 0, 'an athlete can read early_access');
+    const write = await api('/rest/v1/early_access', { method: 'POST', body: { email: 'direct@example.com' } });
+    assert.equal(write.ok, false, 'anon can insert directly');
+    const del = await api('/rest/v1/early_access?email=neq.x', { method: 'DELETE' });
+    assert.ok(!del.ok || (Array.isArray(del.json) && del.json.length === 0));
   });
 });
 

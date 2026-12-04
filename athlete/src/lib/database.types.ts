@@ -71,6 +71,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"early_access": {
+                  Row: {
+                    "consented_at": string,"email": string,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "consented_at"?: string,"email": string,"source"?: string
+                  }
+                  Update: {
+                    "consented_at"?: string,"email"?: string,"source"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"events": {
                   Row: {
                     "corner_id": string | null,"created_at": string,"from_corner_id": string | null,"id": number,"kind": string,"source": string | null
@@ -313,6 +327,12 @@ isOneToOne: false
                            },
 "hide_note":
 { Args: { "p_hidden"?: boolean,"p_note_id": string }; Returns: undefined
+                           },
+"import_plan":
+{ Args: { "p_corner_id": string,"p_from": string,"p_sessions": Json }; Returns: number
+                           },
+"join_early_access":
+{ Args: { "p_email": string,"p_source"?: string }; Returns: undefined
                            },
 "leave_feedback":
 { Args: { "p_body": string,"p_email"?: string,"p_role": string }; Returns: undefined
