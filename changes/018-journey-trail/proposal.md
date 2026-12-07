@@ -1,6 +1,6 @@
 # 018 — The trail: a journey map instead of the calendar, for any goal
 
-Status: **proposed 7 Dec 2026, waiting for Eric's OK.** GitHub issue: see `tasks.md`.
+Status: **proposed 7 Dec 2026, waiting for Eric's OK.** GitHub issue: #37.
 Mockups: [design canvas](https://claude.ai/artifact/2qFcC3BgTcWRzutY6193YB), and in the project
 files `design/journey-map-options.png` (calendar against three layouts) and
 `design/journey-trail-any-goal.png` (the trail for a race, a lift and a mountain).
