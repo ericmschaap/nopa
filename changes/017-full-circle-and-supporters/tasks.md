@@ -10,7 +10,7 @@ once the decisions are in; each line then gets its issue number.
       — tests for the email timing and access rules
 - [ ] B — "Your circles" from the browser key; later the email sign-in and weekly note (needs
       the domain)
-- [ ] C — circle page: names by consent, week covered/open/done, athlete switch
+- [ ] C — circle page: names by consent, athlete switch; your steps on the trail (needs 018)
 - [ ] D — wider link: second token, text-only limits, first-message OK
 - [ ] E — finish-day recap and thank-you, private milestones
 - [ ] Spec deltas merged into `specs/`, product.md updated

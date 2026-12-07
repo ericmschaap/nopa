@@ -86,7 +86,9 @@ are needed*. The lightest way to get both, in order of weight:
    per browser (014 uses it for limits and "remove sender"). We let it also remember every
    circle you've sent to. Opening Nopa in that browser shows **"Your circles"**: Sam (long run
    Saturday, nobody there yet), Anna (rest day), each with where your last message got to (sent,
-   opened, done). Free, private, nothing stored on our side beyond what's there today.
+   opened, done), and a small strip of that circle's trail with your own stones lit (see C,
+   "Your steps on the trail"). Free, private, nothing stored on our side beyond what's there
+   today.
 2. **An email to keep it (optional, after sending).** The address you can already leave for
    "tell me when Sam opens it" (013) can also be used, if you tick a second box, for:
    - a sign-in link, so "Your circles" follows you to another phone or laptop (magic link, no
@@ -121,6 +123,40 @@ Proposed: the share link opens a **circle page** that shows the circle as a grou
   nobody yet"), and days marked done ("Thursday: done, 3 of you were there").
 - **The streak** as now, and on finish day a recap for everyone.
 
+### Your steps on the trail (Eric's idea, 7 Dec 2026)
+
+Change 018 replaces the calendar with a trail: training days are stones on a path up to the
+goal, a filled stone shows the face of whoever left a message, a dashed stone means "no one
+yet". Eric's idea: show each supporter **where they shared the journey, where they didn't, and
+where others did**. That is the clearest "you are part of this" picture Nopa can give, and it
+replaces the "This week" list above.
+
+On the friend's page (and as a strip in "Your circles"), the trail gets a short **way so far**
+below today, so the path runs from where the goal started, through today, up to the goal:
+
+| Stone | Way so far (behind today) | Ahead |
+| --- | --- | --- |
+| **Yours** | your face, with a lime ring; a small tick if the day was marked done (A); a small heart if Sam said "it carried me" | your face, with a lime ring: "you're there for Wednesday" |
+| **Someone else's** | their face, if they chose to show their name; otherwise a plain filled stone | the same, as in 018 |
+| **Nobody's** | a plain, quiet stone, not dashed and never red or "missed" | dashed: "no one yet", tap to be there |
+
+So the picture says, without a number: "you were there on these days, others were there on
+those, and here's the next open one". Three rules keep it soft:
+
+- **No comparison.** Each person's own stones are lit for them only. Nobody sees a count per
+  person or a "you vs Anna" view. Faces on stones let a careful reader count, which is why the
+  athlete's "names off" switch also turns faces off: then everyone else's stones are plain.
+- **No blame for quiet stretches.** Past days with no message look calm, not empty or broken.
+  The page never says "you missed 4 days". If there's a sentence, it looks forward: "Next open
+  stone: Wednesday."
+- **What a stone reveals.** A past stone shows who was there, never what they said, and never
+  whether Sam trained unless Sam tapped Done. A rest day or a removed session is simply not a
+  stone.
+
+The athlete sees the same way-so-far on their own trail, with all faces (whoever sent to them,
+regardless of the names switch, since they see the messages anyway). That is the "look back at
+the way you came" view that 018 left for later; it is drawn here so both pages share it.
+
 What stays private:
 
 - **Messages stay one-to-one.** Nobody in the circle reads or hears anyone else's message, and
@@ -131,7 +167,8 @@ What stays private:
 
 The athlete's control:
 
-- Turn "who's in" off for the whole circle (then the page looks like today).
+- Turn "who's in" off for the whole circle: no names and no faces on anyone else's stones
+  (then the page looks like today, plus each supporter's own stones).
 - Remove anyone (built in 014, "remove sender"); they disappear from the list and their
   messages go.
 - Make a new link (built in 012); the old one stops.
@@ -200,8 +237,11 @@ fans want to be seen by their athlete. Park it there. (Decision 5.)
    that adds a sign-in link and one weekly "who needs you" note. Still no account to send.
    *Recommended.* Alternatives: browser only for now; or a real supporter account (not
    recommended: breaks "senders need no account").
-3. **Circle page**: show who's in (first names, each person's choice) and the week's open and
-   done days; messages stay one-to-one; the athlete can turn names off. *Recommended.*
+3. **Circle page and your steps on the trail** (Eric's idea): show who's in (first names,
+   each person's choice) and, on the trail from 018, a short way so far where each supporter
+   sees their own stones lit, others' stones with faces (if shown), and the next open stone.
+   No counts per person, no "missed" days; messages stay one-to-one; the athlete can turn names
+   and faces off. *Recommended.*
    Alternative: a shared wall where everyone hears every message (not recommended).
 4. **Two links now**: a wider, text-only link that the athlete turns on, with the first
    message from each new person waiting for their OK. *Recommended, after A to C*, as it
@@ -231,11 +271,23 @@ Merged into `specs/` when built. Numbers continue each spec's list.
 
 **share-links**
 - R10 — Circle page: the link SHALL show the first names of senders who agreed to be shown,
-  unless the athlete turned names off, and each training day of this week as open, covered or
-  done. It SHALL NOT show any message, reply or per-person count to anyone but its sender.
+  unless the athlete turned names off. It SHALL NOT show any message, reply or per-person count
+  to anyone but its sender.
   - GIVEN Anna sent with "show my name" on and Ben with it off
     WHEN Carla opens the link
-    THEN she sees Anna in the circle, not Ben, and Saturday as "covered".
+    THEN she sees Anna in the circle, not Ben.
+- R12 — Your steps on the trail: the friend's page SHALL show the trail (018) with the way so
+  far, marking the viewer's own stones, other people's stones (with a face only if that person
+  is shown and names are on) and stones nobody was there for, without any count per person or
+  any "missed" wording.
+  - GIVEN Carla sent for last Tuesday and next Wednesday, Anna (shown) for last Thursday, and
+    nobody for last Saturday
+    WHEN Carla opens the link
+    THEN Tuesday and Wednesday carry her face with a ring, Thursday carries Anna's face,
+    Saturday is a quiet plain stone, and the next dashed stone is offered.
+  - GIVEN Sam turned names off
+    WHEN Carla opens the link
+    THEN only her own stones show a face; every other covered stone is plain.
 - R11 — Wider link: the athlete MAY turn on a second link that accepts written messages only
   (up to 280 characters, one per person per day). The first message from each new browser SHALL
   wait for the athlete's OK.
@@ -273,8 +325,8 @@ be added to the Notion decisions log when Eric agrees.
 
 ## Out of scope
 
-- How the calendar looks (its own thread). The circle page in C will use whatever layout comes
-  out of that.
+- The trail itself (018, PR #38). 017 only adds the way so far and the per-supporter marks on
+  top of it.
 - Fan accounts and the paid fan tier (016 stage 3).
 - Knowing automatically that a session happened (Garmin, 015 later).
 - Web push or SMS for supporters.
@@ -283,6 +335,6 @@ be added to the Notion decisions log when Eric agrees.
 ## Rough size
 
 A (done + carried + email timing): about one sprint. B (your circles, browser only): half a
-sprint; email sign-in and the weekly note need the domain. C (circle page): about one sprint,
-with Figma first. D (wider link): one sprint. E: comes almost free with A and B. Eric's time:
+sprint; email sign-in and the weekly note need the domain. C (circle page and your steps on
+the trail, once 018 is built): about one sprint, with Figma first. D (wider link): one sprint. E: comes almost free with A and B. Eric's time:
 about 30 minutes to answer the decisions, then a short review per PR.
