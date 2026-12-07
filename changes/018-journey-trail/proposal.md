@@ -39,7 +39,10 @@ for the goal screen; the plain style of everything else stays.
 ### 2. The friend's page uses the same trail
 
 Senders pick a stone instead of a calendar day ("be there for Sam on Wednesday"). The "any time"
-choice stays. Dashed stones invite them in.
+choice stays. Dashed stones invite them in. Stones the sender has left a message on get a lime
+ring, so they can see where they have shared the journey and where not. Whose faces others see
+on the other stones, and with whose consent, is decided in change 017 (the circle page); the
+trail only needs to draw a face or a plain filled stone per day.
 
 ### 3. Any goal, not only running
 
