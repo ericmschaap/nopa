@@ -27,8 +27,8 @@ for the goal screen; the plain style of everything else stays.
 - A winding path climbs from today (bottom) to the goal (top). Each training day is a stone.
 - **Today** is a large lime stone with the faces of whoever left a message.
 - A **filled** plum stone has messages waiting and shows the sender's face. A **dashed** stone is a
-  training day nobody has picked yet ("no one yet"). Days already done are not shown; the trail
-  starts at today.
+  training day nobody has picked yet ("no one yet"). The trail is drawn so it can continue below today:
+  change 017 adds a short "way so far" there (past stones, whose faces show by consent).
 - Near stones carry a weekday label ("Wed", "Sun"). After about two weeks the stones get small and
   quiet, with a line such as "14 more weeks", ending at the goal marker.
 - Tapping a stone does what tapping a calendar day does today: opens that day (its messages, or
@@ -79,5 +79,6 @@ set by the owner only. No new personal data.
 
 - Levels, points, coins, locked stages or mascots. We take the idea of a path of steps, not a
   game's look or reward system; tone stays soft.
-- Showing past days on the trail (a later "look back at the way you came" view).
+- The past days below today and who appears on them: drawn in change 017 ("Your steps on the
+  trail"). 018 only keeps the layout open for it.
 - Free-choice icons or photos for the goal.
