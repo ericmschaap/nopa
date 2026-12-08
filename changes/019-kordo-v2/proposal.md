@@ -1,6 +1,6 @@
-# 019 — Avando v2: one loop the whole circle shares
+# 019 — Kordo v2: one loop the whole circle shares
 
-Status: **proposed**, 9 Dec 2026 (second version, after Eric's comments). Easy-reading version: [Avando v2 doc](https://claude.ai/artifact/FYDLbEPXXL96jwja1ChnJe). Spec issue: #39.
+Status: **proposed**, 9 Dec 2026 (second version, after Eric's comments). Easy-reading version: [Kordo v2 doc](https://claude.ai/artifact/FYDLbEPXXL96jwja1ChnJe). Spec issue: #39.
 Plan: `tasks.md`, milestones Sprint 3 and Sprint 4. Nothing here is built yet.
 
 This change gathers everything agreed in the threads of 7 to 9 December into one place. It
@@ -9,7 +9,7 @@ Where something is still open, it says so instead of guessing.
 
 ## In one minute
 
-Nopa becomes **Avando** (working name, made from *avanti* and *en avant*). The app stops being a
+Nopa becomes **Kordo** (working name, made from the Italian *cordata* and French *cordée*: a rope team of climbers, with an echo of *cor*, heart). The app stops being a
 private inbox for the athlete and becomes a small, closed space where the athlete and their
 circle follow one goal together.
 
@@ -43,9 +43,9 @@ flowchart LR
 
 ## What changes, at a glance
 
-| | Today (Nopa) | Avando v2 |
+| | Today (Nopa) | Kordo v2 |
 | --- | --- | --- |
-| Name | Nopa; code says `corner` | **Avando** everywhere, code and database included (`corner` becomes `circle`) |
+| Name | Nopa; code says `corner` | **Kordo** everywhere, code and database included (`corner` becomes `circle`) |
 | Athlete's day | Morning nudge, opens messages when they like | One push per training day at their hour, then **How did it go?** |
 | What senders see | How many messages each day has, never from whom | The names of who backs a session; the words once the athlete has read them |
 | Talking to each other | Not possible | Reactions on messages, comments on the post after a session |
@@ -68,7 +68,7 @@ flowchart LR
 | Today shows message cards to open | Opening the push or the card counts as read. "Any training day" messages are spread out, one or two a day. On a day with nothing new, a message they loved comes back | Showing the athlete an empty day |
 | Thank and reply to a message | The heart becomes a reaction the circle can see. A private reply stays for now | |
 | Shared circle streak | **Trail**: one step per session (not per date), lighting up when the post is made, with "23 sessions together" | The streak, everywhere |
-| | **How did it go?** The camera opens; take a photo and add a line if you like, then post. No photo (the gym, the pool)? A line alone is fine. Avando adds the session name and who backed it | The word "Done" |
+| | **How did it go?** The camera opens; take a photo and add a line if you like, then post. No photo (the gym, the pool)? A line alone is fine. Kordo adds the session name and who backed it | The word "Done" |
 | | **Not today**: one tap, tells no one, asks no reason | |
 
 ### 2. The sender link (friends without the app)
@@ -78,12 +78,12 @@ flowchart LR
 | Open the link, see the goal and a calendar with dots, pick a day | See what's coming as sessions ("Thursday: intervals, 6 x 800 m") with the names of who backs each one, and pick one, or "any training day". Sessions nobody backs yet show as open | The calendar with dots |
 | Write up to 1,000 characters or record up to 60 s | Write up to **280 characters**. No recording for now | Voice |
 | Sees counts, never names | Sees **names** of backers before sending, plus the latest post and one released message. The send screen says plainly who will see the message and when | "Never from whom" |
-| "Start your own circle" after sending | Right after sending: "Get Avando to see how Sam's session went". "Got a goal of your own?" stays | |
+| "Start your own circle" after sending | Right after sending: "Get Kordo to see how Sam's session went". "Got a goal of your own?" stays | |
 | Optional email to hear it was opened (waits for a domain) | Still waits for a domain; becomes the fallback for people who never install | |
 
 ### 3. Supporters in the app (new)
 
-Anyone who installs Avando after sending becomes a **member** of that circle. They can:
+Anyone who installs Kordo after sending becomes a **member** of that circle. They can:
 
 - see every circle they belong to on one home screen;
 - back any session, react to released messages, and comment on posts;
@@ -97,7 +97,7 @@ released message. The full circle page opens after they send.
 ### 4. The website
 
 The front door, the early-access list, the feedback page and the privacy page stay, renamed to
-Avando. The core line stays: "You show up for your goal. They show up for you." The "neighbour"
+Kordo. The core line stays: "You show up for your goal. They show up for you." The "neighbour"
 story goes. The privacy page lists the new data (see 8).
 
 ### 5. New features
@@ -115,7 +115,7 @@ story goes. The privacy page lists the new data (see 8).
 
 | Say | Don't say |
 | --- | --- |
-| **Avando** | Nopa, Baldo |
+| **Kordo** | Nopa, Baldo, Kordo |
 | **circle**, **member** | corner, team, group, followers |
 | **session**, in the sport's own words (below) | workout, training load |
 | **back a session**, **be with Sam** | sponsor |
@@ -161,12 +161,12 @@ session, they learn from each other what a good message looks like, and there is
 react to. The cost is moderation and more personal data on show, so words are shown only once
 screening (change 014) is live, in Sprint 4. Until then the circle sees names only.
 
-Nothing is shared outside Avando for now: no share cards, no public pages.
+Nothing is shared outside Kordo for now: no share cards, no public pages.
 
 ### 8. Data, storage and privacy
 
 Nothing is public yet, so the code and database are renamed too: `corner` becomes `circle`,
-`nopa` becomes `avando`. Done once, in Sprint 3, before the new tables.
+`nopa` becomes `kordo`. Done once, in Sprint 3, before the new tables.
 
 | Table | Today | Change |
 | --- | --- | --- |
@@ -208,7 +208,7 @@ Data stays in the EU.
 | --- | --- |
 | Supabase in Frankfurt: database, anonymous sign-in, audio storage, three server functions | Photo bucket and signed photo links; the scheduled job sends the training-day push and the supporter pushes. Audio storage stays for messages already sent |
 | Message screening (014) written but not live (PR #28) | **Goes live first**: the circle page and comments depend on it |
-| App and link on the current address | Move to Avando's own address **once, before the beta**. Moving later logs every athlete out, because the phone forgets the anonymous account |
+| App and link on the current address | Move to Kordo's own address **once, before the beta**. Moving later logs every athlete out, because the phone forgets the anonymous account |
 | Calendar import drops start times and titles | Keeps them |
 
 Photos are small after shrinking, so Supabase should stay on the current plan. Anything that
@@ -218,7 +218,7 @@ changes the cost goes to Eric first.
 
 | Question | Where it stands | Who decides |
 | --- | --- | --- |
-| Is Avando the final name? | Working name, agreed 9 Dec. Next: check domains, app stores and EU and Benelux trademarks, then say it to 10 to 15 people (say it once, spell it, what is it for?) | Eric |
+| Is Kordo the final name? | Working name, agreed 9 Dec. Next: check domains, app stores and EU and Benelux trademarks, then say it to 10 to 15 people (say it once, spell it, what is it for?) | Eric |
 | Buying the domain | Only after the checks; about €40 to 60 a year; must happen before the beta | Eric |
 | Final fonts and colours | Four options on the design canvas | Eric |
 | Athlete figures | Code sketches only; a real set needs an illustrator or Figma's AI tool (uses Figma credits) | Eric |
@@ -240,7 +240,7 @@ changes the cost goes to Eric first.
 
 | `product.md` says today | Becomes |
 | --- | --- |
-| Nopa, from the word for neighbour | Avando, from avanti / en avant (working name) |
+| Nopa, from the word for neighbour | Kordo, from cordata / cordée, a rope team (working name) |
 | Code says `corner` until the rename lands | Code and database say `circle` |
 | Voice first, text welcome | Text only for now; voice later, once screened |
 | Phase 1: on request, morning nudge | One push per training day at the athlete's hour |
@@ -251,7 +251,7 @@ changes the cost goes to Eric first.
 
 ## Out of scope
 
-The native app and playback during a session (phase 2), voice messages, sharing outside Avando,
+The native app and playback during a session (phase 2), voice messages, sharing outside Kordo,
 comparing circles with each other, payments and freemium, the pro fan tier, and Garmin
 activity data.
 
@@ -263,9 +263,9 @@ activity data.
 | Change 017, the full circle moment (PR #36, issue #35) | Its ideas are absorbed here; close |
 | Change 018, the trail (PR #38, issue #37) | The trail stays, per session and in the new look; close |
 | Issue #15, how senders hear they were listened to | Answered: a push in the app, email later; close |
-| Issue #9, rename corner to circle in code | Kept, moved into Sprint 3, now also nopa to avando |
+| Issue #9, rename corner to circle in code | Kept, moved into Sprint 3, now also nopa to kordo |
 | Sporty, retro and Lines '68 looks | Replaced by the direction above |
 | Lavender look (L1) | Stays live until the new look is picked |
-| The name Baldo | Replaced by Avando |
+| The names Baldo and Kordo | Replaced by Kordo |
 
 These are closed only after Eric says yes on #39.
