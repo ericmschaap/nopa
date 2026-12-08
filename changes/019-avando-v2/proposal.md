@@ -1,6 +1,6 @@
 # 019 — Avando v2: one loop the whole circle shares
 
-Status: **proposed**, 9 Dec 2026 (second version, after Eric's comments). Spec issue: #39.
+Status: **proposed**, 9 Dec 2026 (second version, after Eric's comments). Easy-reading version: [Avando v2 doc](https://claude.ai/artifact/FYDLbEPXXL96jwja1ChnJe). Spec issue: #39.
 Plan: `tasks.md`, milestones Sprint 3 and Sprint 4. Nothing here is built yet.
 
 This change gathers everything agreed in the threads of 7 to 9 December into one place. It
