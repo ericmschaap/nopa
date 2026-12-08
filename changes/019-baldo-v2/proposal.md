@@ -1,6 +1,6 @@
 # 019 — Baldo v2: one loop the whole circle shares
 
-Status: **proposed**, 8 Dec 2026. Spec issue: #39. Plan: `tasks.md`, milestones Sprint 3 and Sprint 4. Nothing here is built yet.
+Status: **proposed**, 8 Dec 2026. Easy-reading version: [Baldo v2 doc](https://claude.ai/artifact/LhG856iC1DV9xpgCgPGpkq). Spec issue: #39. Plan: `tasks.md`, milestones Sprint 3 and Sprint 4. Nothing here is built yet.
 
 This change gathers everything agreed in the threads of 7 and 8 December into one place. It
 replaces the jar idea, the calendar, the circle streak, and the earlier look explorations. Where
