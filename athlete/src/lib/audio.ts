@@ -48,7 +48,7 @@ export function createSessionAudio(circleName: string): AudioPort {
         // Android only keeps background playback going past a few minutes for a foreground
         // media service, which this starts. It shows a quiet media notification.
         try { await requestNotificationPermissionsAsync(); } catch { /* the service runs either way */ }
-        keepAlive.setActiveForLockScreen(true, { title: 'Nopa', artist: 'Your people are with you', albumTitle: circleName });
+        keepAlive.setActiveForLockScreen(true, { title: 'Korda', artist: 'Your people are with you', albumTitle: circleName });
       }
       keepAlive.play();
     },

@@ -106,7 +106,7 @@ export default function App() {
     body = (
       <View style={{ gap: 12 }}>
         <Title>Almost there</Title>
-        <Body soft>Nopa needs its backend settings. Copy athlete/.env.example to athlete/.env, fill it in, and restart.</Body>
+        <Body soft>Korda needs its backend settings. Copy athlete/.env.example to athlete/.env, fill it in, and restart.</Body>
       </View>
     );
   } else if (state === 'loading' || !fontsReady) {
@@ -114,7 +114,7 @@ export default function App() {
   } else if (state === 'error') {
     body = (
       <View style={{ gap: 12 }}>
-        <Title>We couldn't reach Nopa</Title>
+        <Title>We couldn't reach Korda</Title>
         <Body soft>Check your connection and try again.</Body>
         <Button label="Try again" onPress={load} />
       </View>
@@ -169,7 +169,7 @@ export default function App() {
     <SafeAreaView style={{ flex: 1, backgroundColor: t.ground }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 24, paddingBottom: 56, maxWidth: 444, width: '100%', alignSelf: 'center', gap: 28 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <Text style={{ fontFamily: fontsReady ? fonts.display : undefined, fontSize: 30, letterSpacing: -0.9, color: t.ink }}>nopa</Text>
+          <Text style={{ fontFamily: fontsReady ? fonts.display : undefined, fontSize: 30, letterSpacing: -0.9, color: t.ink }}>korda</Text>
           {state === 'ready' && screen.name === 'circle' && circles.length > 0 ? (
             <Button label="another goal" kind="text" onPress={() => setScreen({ name: 'create' })} style={{ minHeight: 30 }} />
           ) : null}

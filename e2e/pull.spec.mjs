@@ -1,6 +1,6 @@
 // Change 013: the pull from sender to athlete. The athlete thanks or replies, the sender sees it
 // on their link with a quiet "start a circle", every start carries where it came from, the
-// "opened" email is offered only once Nopa can send it, and the website takes feedback.
+// "opened" email is offered only once Korda can send it, and the website takes feedback.
 import { expect, test } from '@playwright/test';
 import { admin, sql } from './helpers.mjs';
 import { ATHLETE_URL, SITE_URL } from './local.mjs';
@@ -59,7 +59,7 @@ test('a new athlete who came from a sender link: the circle records where it cam
   await anna.goto(`${ATHLETE_URL}/?from=after_sending&ref=${circle.share_token}`);
   await expect.poll(() => anna.url()).not.toContain('from=');          // the address is tidied
   await createCircle(anna, { who: 'Anna', name: 'A first half marathon' });
-  await anna.getByRole('button', { name: 'Fill my calendar' }).click();
+  await anna.getByRole('button', { name: 'Make my trail' }).click();
   const link = await anna.getByTestId('share-link').innerText();
   const [mine] = (await admin(`/rest/v1/circles?share_token=eq.${new URL(link).searchParams.get('c')}`)).json;
   await expect.poll(async () => (await admin(`/rest/v1/events?circle_id=eq.${mine.id}&kind=eq.circle_source`)).json.length).toBe(1);
@@ -81,8 +81,8 @@ test('the athlete opening their own link is sent to the app', async ({ page, con
   await expect(same.locator('#p-open-app')).toHaveAttribute('href', /localhost:8081/);
 });
 
-test('"tell me when Sam opens it" appears once Nopa can send email, and stop works', async ({ page, context }) => {
-  sql("delete from vault.secrets where name in ('korda_resend_key', 'korda_mail_from'); select vault.create_secret('re_test', 'korda_resend_key'); select vault.create_secret('Nopa <hello@example.org>', 'korda_mail_from')");
+test('"tell me when Sam opens it" appears once Korda can send email, and stop works', async ({ page, context }) => {
+  sql("delete from vault.secrets where name in ('korda_resend_key', 'korda_mail_from'); select vault.create_secret('re_test', 'korda_resend_key'); select vault.create_secret('Korda <hello@example.org>', 'korda_mail_from')");
   try {
     const { link, circle } = await athleteWithCircle(page);
     const friend = await friendSends(context, link);
@@ -93,7 +93,7 @@ test('"tell me when Sam opens it" appears once Nopa can send email, and stop wor
     const [contact] = (await admin('/rest/v1/note_contacts?contact=eq.anna@example.org&order=created_at.desc')).json;
     expect(contact).toBeTruthy();
     await friend.goto(`${link}&stop=${contact.stop_token}`);
-    await expect(friend.getByText("Done. You won't get any more emails from Nopa.")).toBeVisible();
+    await expect(friend.getByText("Done. You won't get any more emails from Korda.")).toBeVisible();
     expect((await admin('/rest/v1/note_contacts?contact=eq.anna@example.org')).json.length).toBe(0);
     expect(friend.url()).not.toContain('stop=');
     void circle;

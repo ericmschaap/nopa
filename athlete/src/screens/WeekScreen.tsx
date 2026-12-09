@@ -49,7 +49,7 @@ export function WeekScreen(props: { circle: Circle; canCancel: boolean; onDone: 
       {props.canCancel ? <Button label="back" kind="text" onPress={props.onDone} style={{ alignSelf: 'flex-start' }} /> : null}
       <View style={{ gap: 10 }}>
         <Title>Your usual week</Title>
-        <Body soft>Here is a starting point, not a plan we know about you. Tap a day to change it: rest, an easy one, a hard one or a long one. It fills your calendar up to your goal, and you can change any single day later.</Body>
+        <Body soft>Here is a starting point, not a plan we know about you. Tap a day to change it: rest, a light one, a hard one or a big one. It fills your trail up to your goal, and you can take any single day off later.</Body>
         <Button label="already have a plan in Garmin, Runna or a calendar? bring it in" kind="text" onPress={props.onImport} style={{ alignSelf: 'flex-start' }} />
       </View>
       <View style={{ borderTopWidth: 1, borderTopColor: t.line }}>
@@ -70,7 +70,7 @@ export function WeekScreen(props: { circle: Circle; canCancel: boolean; onDone: 
         ))}
       </View>
       {error ? <Oops>{error}</Oops> : null}
-      <Button label={saving ? 'Saving…' : 'Fill my calendar'} kind="main" disabled={saving} onPress={save} />
+      <Button label={saving ? 'Saving…' : 'Make my trail'} kind="main" disabled={saving} onPress={save} />
     </View>
   );
 }

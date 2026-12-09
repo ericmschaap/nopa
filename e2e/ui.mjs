@@ -18,7 +18,7 @@ export async function createCircle(page, { who = 'Sam', name = 'My first 10K', d
 export async function athleteWithCircle(page, { name = 'My first 10K', who = 'Sam', plan = null } = {}) {
   await page.goto(ATHLETE_URL);
   await createCircle(page, { name, who });
-  await page.getByRole('button', { name: 'Fill my calendar' }).click();
+  await page.getByRole('button', { name: 'Make my trail' }).click();
   await expect(page.getByTestId('trail')).toBeVisible();
   const link = await page.getByTestId('share-link').innerText();
   const share_token = new URL(link).searchParams.get('c');

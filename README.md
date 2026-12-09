@@ -43,7 +43,7 @@ cd athlete && npx expo start --web     # athlete app in a browser tab   (leave r
 ## Walk the full loop (in the browser, about 2 minutes)
 
 1. **You:** in the athlete tab, give your first name, a goal and its day, tap **Begin**.
-   Accept the suggested usual week with **Fill my calendar**. You land on Today and your calendar.
+   Accept the suggested usual week with **Make my trail**. You land on Today and your trail.
 2. Tap **Send your link** (in the browser this copies it).
 3. **A friend:** paste the link into a private window. They see your goal, the weeks side by
    side and the calendar. Tap **Or any time** (or a day), write a few words (or **Say it** to

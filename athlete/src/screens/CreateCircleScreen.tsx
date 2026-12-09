@@ -38,7 +38,7 @@ export function CreateCircleScreen(props: { first: boolean; onCreated: (c: Circl
       {props.first ? (
         <View style={{ gap: 10 }}>
           <Title>Your people, on the days you train</Title>
-          <Body soft>Pick a goal and send one link to the people close to you. They leave you a few words or a voice message for your training days, and you open them that morning. No account, for you or for them.</Body>
+          <Body soft>Pick a goal and send one link to the people close to you. They leave you a few words for your training days, and on the day you get one message with everyone who is with you. No account, for you or for them.</Body>
         </View>
       ) : <Title>What are you working towards?</Title>}
       <Field label="Your first name" value={who} onChangeText={setWho} maxLength={30} autoComplete="given-name" />

@@ -116,7 +116,7 @@ test('recording R7: a written message is stored with no audio', async ({ page })
   expect([note.kind, note.body, note.audio_path, note.session_id]).toEqual(['text', 'Go well tomorrow, I am cheering from here.', null, hard.id]);
 });
 
-test('recording R3: no contact is asked before sending; after, only once Nopa can send email (013)', async ({ page }) => {
+test('recording R3: no contact is asked before sending; after, only once Korda can send email (013)', async ({ page }) => {
   await page.goto(link(circle.share_token));
   await openMessage(page);
   await page.getByLabel('Your message').fill('Hi');
@@ -133,7 +133,7 @@ test('recording R9 + R10: the sender sees when it was opened, and can remove it'
   await page.getByLabel('Your message').fill('First');
   await page.getByLabel('Your first name').fill('Anna');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await page.getByRole('button', { name: 'Back to the calendar', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to the sessions', exact: true }).click();
   await expect(page.locator('#p-mine')).toContainText('not opened yet');
 
   const [note] = await notesOf(circle);
@@ -144,7 +144,7 @@ test('recording R9 + R10: the sender sees when it was opened, and can remove it'
   // The name is remembered for next time.
   await page.getByRole('button', { name: 'Or any time' }).click();
   await expect(page.getByLabel('Your first name')).toHaveValue('Anna');
-  await page.getByRole('button', { name: 'back to the calendar', exact: true }).click();
+  await page.getByRole('button', { name: 'back to the sessions', exact: true }).click();
 
   await page.locator('#p-mine').getByRole('button', { name: 'remove' }).click();
   await expect(page.locator('#p-mine')).toBeHidden();

@@ -1061,7 +1061,7 @@ describe('013 messages: the athlete thanks or replies, only that sender sees it'
 describe('013 messages: the "they opened it" email', () => {
   const setMail = (on) => {
     sql("delete from vault.secrets where name in ('korda_resend_key', 'korda_mail_from')");
-    if (on) sql("select vault.create_secret('re_test', 'korda_resend_key'); select vault.create_secret('Nopa <hello@example.org>', 'korda_mail_from')");
+    if (on) sql("select vault.create_secret('re_test', 'korda_resend_key'); select vault.create_secret('Korda <hello@example.org>', 'korda_mail_from')");
   };
   after(() => setMail(false));
 

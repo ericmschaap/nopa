@@ -2,7 +2,7 @@
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { data = { body: event.data && event.data.text() }; }
-  event.waitUntil(self.registration.showNotification(data.title || 'Nopa', {
+  event.waitUntil(self.registration.showNotification(data.title || 'Korda', {
     body: data.body || 'Messages are waiting for you.',
     icon: 'icon-192.png',
     tag: 'training-day',

@@ -30,7 +30,7 @@ test('the full loop: a friend writes for today; the athlete reads it and the fri
   const [note] = (await admin(`/rest/v1/notes?circle_id=eq.${circle.id}`)).json;
   await expect.poll(async () => (await getNote(note.id)).heard_at).not.toBeNull();
 
-  await friend.getByRole('button', { name: 'Back to the calendar', exact: true }).click();
+  await friend.getByRole('button', { name: 'Back to the sessions', exact: true }).click();
   await friend.reload();
   await expect(friend.locator('#p-mine')).toContainText('opened');
   await expect(friend.locator('#p-mine')).not.toContainText('not opened');

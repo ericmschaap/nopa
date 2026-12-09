@@ -100,7 +100,7 @@ export function CircleScreen(props: {
     return (
       <View style={{ gap: 20 }}>
         <Title>{circle.name}</Title>
-        <Body soft>We couldn't open your calendar just now.</Body>
+        <Body soft>We couldn't open your goal just now.</Body>
         <Button label="Try again" onPress={refresh} />
       </View>
     );
@@ -134,7 +134,7 @@ export function CircleScreen(props: {
   }
   async function removeWhoSent(n: NoteRow) {
     const went = await removeSender(n.id);
-    if (went === 0) setNotice(`That message went. It was sent before Nopa could tell senders apart, so to keep ${n.sender_name} out, make a new link below.`);
+    if (went === 0) setNotice(`That message went. It was sent before Korda could tell senders apart, so to keep ${n.sender_name} out, make a new link below.`);
     await refresh();
   }
   async function act(work: () => Promise<void>, message: string) {
@@ -152,7 +152,7 @@ export function CircleScreen(props: {
   }
   async function share() {
     if (Platform.OS === 'web') return copy('share', link);
-    await Share.share({ message: `I'm working towards ${circle.name}. Pick one of my training days and leave me a few words or a voice message. I'll open it that morning: ${link}` });
+    await Share.share({ message: `I'm working towards ${circle.name}. Pick one of my training days and leave me a few words. I'll read them on the day: ${link}` });
   }
   const toggleNudge = () => act(async () => setNudge(await (nudge === 'on' ? turnNudgeOff() : turnNudgeOn())), "The training-day message couldn't be set up. Try again.");
   const changePrefs = (next: PushPrefs) => act(async () => { await savePushPrefs(next); setPrefs(next); }, saveError);
@@ -223,7 +223,7 @@ export function CircleScreen(props: {
         <Moment>Your circle</Moment>
         <CircleRow people={circlePeople(circle.athlete_name, notes)} />
         <Text testID="circle-names" style={{ fontFamily: fonts.medium, fontSize: 15, color: t.ink }}>{circleLine(circlePeople(circle.athlete_name, notes))}</Text>
-        <Body soft>Send this link to the people close to you, in your group chat or one by one. They pick a training day and leave a few words or a voice message. No app, no account.</Body>
+        <Body soft>Send this link to the people close to you, in your group chat or one by one. They pick a training day and leave a few words. No app, no account.</Body>
         <Button label={copied === 'share' ? 'Link copied' : 'Send your link'} kind="main" onPress={share} />
         <Text testID="share-link" selectable style={{ fontFamily: fonts.text, fontSize: 14, color: t.muted, textAlign: 'center' }}>{link}</Text>
         {ask === 'new-link' ? (
@@ -279,11 +279,11 @@ export function CircleScreen(props: {
       <View style={{ gap: 10 }}>
         <Moment>Training-day message</Moment>
         {nudge === 'needs-home-screen' ? (
-          <Body soft>On an iPhone, add Nopa to your home screen first (Share, then Add to Home Screen) and open it from there. Then you get one message on every training day, with who is with you.</Body>
+          <Body soft>On an iPhone, add Korda to your home screen first (Share, then Add to Home Screen) and open it from there. Then you get one message on every training day, with who is with you.</Body>
         ) : nudge === 'unsupported' ? (
           <Body soft>This browser can't show a training-day message. Open your goal in Chrome, Edge, Firefox or Safari to turn it on.</Body>
         ) : nudge === 'blocked' ? (
-          <Body soft>Notifications are blocked for Nopa in this browser's settings. Allow them there to get a message on training days.</Body>
+          <Body soft>Notifications are blocked for Korda in this browser's settings. Allow them there to get a message on training days.</Body>
         ) : (
           <>
             <Body soft>{nudge === 'on'
@@ -318,12 +318,12 @@ export function CircleScreen(props: {
 
       <View style={{ gap: 10 }}>
         <Moment>Keep this goal</Moment>
-        <Body soft>Nopa has no sign-up yet, so your goal lives in this browser. Your own link is the key to it: it opens the goal on a laptop or a new phone, or if this browser ever forgets it. Keep it somewhere safe and don't share it.</Body>
+        <Body soft>Korda has no sign-up yet, so your goal lives in this browser. Your own link is the key to it: it opens the goal on a laptop or a new phone, or if this browser ever forgets it. Keep it somewhere safe and don't share it.</Body>
         <Panel testID="keep-panel">
           <Row first label="Copy your own link" done={copied === 'own' ? 'Copied' : undefined} onPress={() => copy('own', ownLink(appUrl(), circle.owner_token))} />
           {ask === 'delete' ? (
             <View style={{ gap: 8, paddingVertical: 14, borderTopWidth: 2, borderTopColor: t.line }}>
-              <Body soft>This deletes {circle.name}, its calendar and every message in it, for good. Your links stop working.</Body>
+              <Body soft>This deletes {circle.name}, its sessions, posts and every message in it, for good. Your links stop working.</Body>
               <Button label="Delete this goal" danger kind="main" disabled={busy} onPress={() => act(async () => { await deleteCircle(circle.id); props.onDeleted(); }, saveError)} />
               <Button label="keep it" kind="text" onPress={() => setAsk(null)} />
             </View>
@@ -333,8 +333,8 @@ export function CircleScreen(props: {
 
       {feedbackUrl() ? (
         <View testID="feedback-card" style={{ backgroundColor: t.card, borderRadius: radius.card, padding: 22, gap: 12 }}>
-          <Text style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 29, letterSpacing: -0.6, color: t.onCard }}>Help shape Nopa</Text>
-          <Body style={{ color: t.onCard, opacity: 0.85 }}>Nopa is new and small. Tell us what you'd change, or which ideas on the list you'd use.</Body>
+          <Text style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 29, letterSpacing: -0.6, color: t.onCard }}>Help shape Korda</Text>
+          <Body style={{ color: t.onCard, opacity: 0.85 }}>Korda is new and small. Tell us what you'd change, or which ideas on the list you'd use.</Body>
           <Button label="Tell us what you think" kind="main" onPress={() => void Linking.openURL(feedbackUrl())} />
         </View>
       ) : null}

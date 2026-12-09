@@ -1,4 +1,4 @@
-// Nopa supporter page. No build step, no account: everything goes through the SQL functions
+// Korda supporter page. No build step, no account: everything goes through the SQL functions
 // the anon key may call, plus one upload into the notes bucket.
 (function () {
   'use strict';
@@ -27,7 +27,7 @@
   var shown = SHOWN;
   var lastSent = null;          // { t: delete token, ... } of the message just sent
   var status = {};              // delete token -> { opened_at, thanked_at, reply_kind, reply_body, email_asked }
-  var emailReady = null;        // can this Nopa send "they opened it" emails? (needs a sending address)
+  var emailReady = null;        // can this Korda send "they opened it" emails? (needs a sending address)
 
   // ---------- backend ----------
   function headers(extra) {
@@ -172,7 +172,7 @@
     $('p-who').textContent = (circle.athlete_name || 'Someone close to you') + ' is working towards';
     $('p-name').textContent = circle.name;
     $('p-date').textContent = fmtDate(circle.finish_date);
-    document.title = circle.name + ' – Nopa';
+    document.title = circle.name + ' – Korda';
     $('p-why').textContent = 'Leave ' + who() + ' a few words for one of the training days. ' +
       who() + ' opens them on the morning of that day.';
     drawTogether();
@@ -416,7 +416,7 @@
     });
   }
 
-  // ---------- "tell me when they open it" (only once Nopa can send email) ----------
+  // ---------- "tell me when they open it" (only once Korda can send email) ----------
   function checkEmailReady() {
     if (emailReady !== null) return Promise.resolve(emailReady);
     return rpc('opened_email_ready', {}).then(function (ok) { emailReady = ok === true; return emailReady; })
@@ -449,7 +449,7 @@
     var url = new URL(location.href); url.searchParams.delete('stop');
     history.replaceState(null, '', url.toString());
     return rpc('stop_opened_emails', { p_stop_token: stopToken }).then(function (ok) {
-      $('p-notice').textContent = ok ? "Done. You won't get any more emails from Nopa." : 'There was nothing left to stop: no more emails will come.';
+      $('p-notice').textContent = ok ? "Done. You won't get any more emails from Korda." : 'There was nothing left to stop: no more emails will come.';
       $('p-notice').hidden = false;
     }).catch(function () {});
   }

@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
   let res: Response | null = null;
   try {
     for (let hop = 0; hop < 6 && url; hop++) {
-      res = await fetch(url, { headers: { accept: 'text/calendar, */*;q=0.5', 'user-agent': 'Nopa calendar import' }, redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+      res = await fetch(url, { headers: { accept: 'text/calendar, */*;q=0.5', 'user-agent': 'Korda calendar import' }, redirect: 'manual', signal: AbortSignal.timeout(10_000) });
       if (res.status < 300 || res.status >= 400) break;
       await res.body?.cancel();
       const next = res.headers.get('location');

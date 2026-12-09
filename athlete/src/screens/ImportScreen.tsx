@@ -43,7 +43,7 @@ function pickFile(): Promise<string | null> {
 
 /**
  * Bring in a plan from a calendar link or file. One tap: the training days up to the goal
- * replace the calendar from today, each quietly guessed as easy, hard or long.
+ * replace the calendar from today, each quietly guessed as light, hard or big.
  */
 export function ImportScreen(props: { circle: Circle; onDone: () => void; onBack: () => void }) {
   const [link, setLink] = useState('');
@@ -81,8 +81,8 @@ export function ImportScreen(props: { circle: Circle; onDone: () => void; onBack
     return (
       <View style={{ gap: 22 }}>
         <Title>Your plan is in</Title>
-        <Body testID="import-done">{done} Nopa guessed which are easy, hard or long; tap any day to change it.</Body>
-        <Button label="See your calendar" kind="main" onPress={props.onDone} />
+        <Body testID="import-done">{done} Korda guessed which are light, hard or big.</Body>
+        <Button label="See your trail" kind="main" onPress={props.onDone} />
       </View>
     );
   }
@@ -93,7 +93,7 @@ export function ImportScreen(props: { circle: Circle; onDone: () => void; onBack
       <View style={{ gap: 10 }}>
         <Title>Bring in your plan</Title>
         <Body soft>
-          Already have your training in Garmin, TrainingPeaks, Runna or your own calendar? Paste its calendar link. Nopa takes the training days up to your goal and fills your calendar from today. Messages left for a day that drops out stay, for any time.
+          Already have your training in Garmin, TrainingPeaks, Runna or your own calendar? Paste its calendar link. Korda takes the training days up to your goal and puts them on your trail from today. Messages left for a day that drops out stay, for any time.
         </Body>
       </View>
       <Field label="Calendar link" value={link} onChangeText={setLink} placeholder="webcal://… or https://…" autoCapitalize="none" autoCorrect={false} keyboardType="url" testID="import-link" />
@@ -103,7 +103,7 @@ export function ImportScreen(props: { circle: Circle; onDone: () => void; onBack
       <View style={{ gap: 8 }}>
         <Moment>Where to find the link</Moment>
         {WHERE.map(([app, path]) => <Body key={app} soft><Body>{app}</Body>: {path}</Body>)}
-        <Body soft style={{ marginTop: 6 }}>Nopa reads the calendar once and keeps only the days. Not the link, not the workout names.</Body>
+        <Body soft style={{ marginTop: 6 }}>Korda reads the calendar once and keeps the days, start times and session names, never the link. You choose whether your circle sees the names.</Body>
       </View>
     </View>
   );

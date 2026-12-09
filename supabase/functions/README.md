@@ -4,7 +4,7 @@ The `service_role` key is only ever used here, provided by Supabase, never in cl
 
 - `korda-cron`: every 15 minutes (pg_cron). Purges removed audio, sends the morning nudge, and
   emails senders who asked to hear when their message was opened. That email needs a sending
-  address: Vault secrets `korda_resend_key` and `korda_mail_from` (e.g. `Nopa <hello@your-domain>`).
+  address: Vault secrets `korda_resend_key` and `korda_mail_from` (e.g. `Korda <hello@your-domain>`).
   Until both exist, nothing is emailed and the sender page does not offer it.
 - `korda-reply`: gives a sender's browser a 10-minute link to the athlete's voice reply, in
   exchange for the token only that browser holds.

@@ -55,7 +55,7 @@ export function ThankReply(props: { circleId: string; note: NoteRow; reply: Repl
       const done = await r.done;
       setVoice({ ...done, url: URL.createObjectURL(done.wav) });
     } catch {
-      setError("We couldn't record that. Allow the microphone for Nopa in your browser and try again.");
+      setError("We couldn't record that. Allow the microphone for Korda in your browser and try again.");
     } finally { setRec(null); }
   }
 

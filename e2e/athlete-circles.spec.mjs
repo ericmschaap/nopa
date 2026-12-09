@@ -15,7 +15,7 @@ test('circles R1 + plan R1 + share-links R1: a goal, a usual week, a trail and a
   await page.goto(ATHLETE_URL);
   await createCircle(page, { who: 'Sam', name: 'My first 10K', date: ['13', '6', '2027'] });
   await expect(page.getByRole('heading', { name: 'Your usual week' })).toBeVisible();
-  await page.getByRole('button', { name: 'Fill my calendar' }).click();
+  await page.getByRole('button', { name: 'Make my trail' }).click();
 
   await expect(page.getByRole('heading', { name: 'My first 10K' })).toBeVisible();
   await expect(page.getByText('13 June 2027')).toBeVisible();
@@ -63,7 +63,7 @@ test('circles R3: several goals for one athlete, kept across launches, invisible
   const first = await athleteWithCircle(page, { name: 'A first 10K' });
   await page.getByRole('button', { name: 'another goal' }).click();
   await createCircle(page, { name: 'Ride to the coast', date: ['1', '7', '2027'] });
-  await page.getByRole('button', { name: 'Fill my calendar' }).click();
+  await page.getByRole('button', { name: 'Make my trail' }).click();
   await expect(page.getByRole('heading', { name: 'Ride to the coast' })).toBeVisible();
   expect(await page.getByTestId('share-link').innerText()).not.toBe(first.link);
 
@@ -162,7 +162,7 @@ test('plan R1: the usual week can be changed later', async ({ page }) => {
   await page.getByRole('button', { name: 'Mon length: 30 min' }).click();     // 30 -> 45 min
   await page.getByRole('button', { name: 'Tue: hard one' }).click();          // hard -> big
   await page.getByRole('button', { name: 'Tue: big one' }).click();           // big -> rest
-  await page.getByRole('button', { name: 'Fill my calendar' }).click();
+  await page.getByRole('button', { name: 'Make my trail' }).click();
   await expect(page.getByTestId('trail')).toBeVisible();
 
   const mon = await mondays();
@@ -189,7 +189,7 @@ test('plan R6: bring in a plan from a calendar file, in one tap', async ({ page 
   await expect(page.getByTestId('import-done')).toContainText('3 training days are in your calendar.');
   const rows = (await admin(`/rest/v1/sessions?circle_id=eq.${circle.id}&day=gte.${day(0)}&order=day`)).json;
   expect(rows.map((s) => [s.day, s.kind, s.minutes])).toEqual([[day(2), 'hard', 45], [day(4), 'light', 40], [day(6), 'big', 105]]);
-  await page.getByRole('button', { name: 'See your calendar' }).click();
+  await page.getByRole('button', { name: 'See your trail' }).click();
   await expect(page.getByTestId('trail')).toBeVisible();
 });
 
