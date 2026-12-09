@@ -2,18 +2,18 @@
 // Since change 012 a week counts when the athlete opened a message in it.
 import { expect, test } from '@playwright/test';
 import { sendNote, sendText, setOpened } from './helpers.mjs';
-import { athleteWithCorner, refresh } from './ui.mjs';
+import { athleteWithCircle, refresh } from './ui.mjs';
 
 const WEEK = 7 * 24 * 3600e3;
 const weeksAgo = (n) => new Date(Date.now() - n * WEEK).toISOString();
 const plan = [[0, 'hard', 45]];
-const openedAt = async (corner, name, at) => setOpened(await sendNote(corner, name), at);
+const openedAt = async (circle, name, at) => setOpened(await sendNote(circle, name), at);
 
 test('R4: a friend sees the weeks side by side; the athlete opening a message keeps this week', async ({ page, context }) => {
-  const { link, corner } = await athleteWithCorner(page, { plan });
-  await openedAt(corner, 'Anna', weeksAgo(3));
-  await openedAt(corner, 'Ben', weeksAgo(2));
-  await openedAt(corner, 'Anna', weeksAgo(1));
+  const { link, circle } = await athleteWithCircle(page, { plan });
+  await openedAt(circle, 'Anna', weeksAgo(3));
+  await openedAt(circle, 'Ben', weeksAgo(2));
+  await openedAt(circle, 'Anna', weeksAgo(1));
 
   const friend = await context.newPage();
   await friend.goto(link);
@@ -23,7 +23,7 @@ test('R4: a friend sees the weeks side by side; the athlete opening a message ke
   await expect(friend.locator('.weeks i.on')).toHaveCount(3);
 
   // Sending alone does not count; the athlete opening it does.
-  await sendText(corner, 'Chloé', 'For today');
+  await sendText(circle, 'Chloé', 'For today');
   await friend.reload();
   await expect(friend.locator('#together-head')).toHaveText('3 weeks side by side');
   await refresh(page);
@@ -36,22 +36,22 @@ test('R4: a friend sees the weeks side by side; the athlete opening a message ke
 });
 
 test('R2 + R4: no one yet, and a lapsed streak, read as an invitation', async ({ page, context }) => {
-  const { link, corner } = await athleteWithCorner(page, { plan });
+  const { link, circle } = await athleteWithCircle(page, { plan });
   await expect(page.getByTestId('together-head')).toHaveText('No one yet');
   const friend = await context.newPage();
   await friend.goto(link);
   await expect(friend.locator('#together-head')).toHaveText('Be the first one there');
   await expect(friend.locator('#together-sub')).toHaveText('One message from you and Sam is not doing this alone.');
-  await openedAt(corner, 'Anna', weeksAgo(2)); // lapsed: nothing opened last week
+  await openedAt(circle, 'Anna', weeksAgo(2)); // lapsed: nothing opened last week
   await friend.reload();
   await expect(friend.locator('#together-head')).toHaveText('Be the first one there');
 });
 
 test('R3: one streak for everyone, no per-person counts on either side', async ({ page, context }) => {
-  const { link, corner } = await athleteWithCorner(page, { plan });
-  await openedAt(corner, 'Anna', weeksAgo(1));
-  await openedAt(corner, 'Anna', new Date().toISOString());
-  await openedAt(corner, 'Ben', new Date().toISOString());
+  const { link, circle } = await athleteWithCircle(page, { plan });
+  await openedAt(circle, 'Anna', weeksAgo(1));
+  await openedAt(circle, 'Anna', new Date().toISOString());
+  await openedAt(circle, 'Ben', new Date().toISOString());
   await refresh(page);
   await expect(page.getByTestId('together')).toHaveCount(1);
   await expect(page.getByTestId('together-head')).toHaveText('2 weeks side by side');

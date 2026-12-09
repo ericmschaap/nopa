@@ -10,7 +10,7 @@
     "db:test": "node --test --test-reporter=spec e2e/db.test.mjs",
     "supporter": "node scripts/serve.mjs supporter 8080 --local",
     "athlete:web": "npm run athlete:build-web && node scripts/serve.mjs athlete/dist 8081",
-    "test": "cd athlete && npm test && cd .. && node --test --experimental-strip-types supabase/functions/nopa-cron/*.test.ts supabase/functions/plan-import/address.test.ts",
+    "test": "cd athlete && npm test && cd .. && node --test --experimental-strip-types supabase/functions/korda-cron/*.test.ts supabase/functions/plan-import/address.test.ts",
     "lint": "node scripts/lint.mjs",
     "e2e": "npm run athlete:build-web && playwright test --config e2e/playwright.config.mjs --trace off",
     "athlete:build-web": "cd athlete && EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 EXPO_PUBLIC_SUPABASE_ANON_KEY=$(node -e \"import(\\\"../e2e/local.mjs\\\").then(m=>console.log(m.ANON_KEY))\") EXPO_PUBLIC_SUPPORTER_URL=http://localhost:8080 npx expo export --platform web --output-dir dist",

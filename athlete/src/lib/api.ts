@@ -1,21 +1,21 @@
-import type { Corner } from './corner';
+import type { Circle } from './circle';
 import type { Kind, PlanSession, UsualWeek } from './plan';
 import type { Streak } from './streak';
 import { supabase } from './supabase';
 
-const CORNER_COLUMNS = 'id, name, athlete_name, finish_date, share_token, owner_token, created_at';
+const CIRCLE_COLUMNS = 'id, name, athlete_name, finish_date, share_token, owner_token, created_at';
 
-export async function listCorners(): Promise<Corner[]> {
-  const { data, error } = await supabase.from('corners').select(CORNER_COLUMNS).order('finish_date');
+export async function listCircles(): Promise<Circle[]> {
+  const { data, error } = await supabase.from('circles').select(CIRCLE_COLUMNS).order('finish_date');
   if (error) throw error;
   return data;
 }
 
-export async function createCorner(who: string, name: string, finishDate: string): Promise<Corner> {
+export async function createCircle(who: string, name: string, finishDate: string): Promise<Circle> {
   const { data, error } = await supabase
-    .from('corners')
+    .from('circles')
     .insert({ name, finish_date: finishDate, athlete_name: who })
-    .select(CORNER_COLUMNS)
+    .select(CIRCLE_COLUMNS)
     .single();
   if (error) throw error;
   return data;
@@ -55,12 +55,12 @@ export type ReplyRow = {
 /** Someone the athlete removed from a circle: only the first name they used is kept. */
 export type RemovedSender = { id: string; sender_name: string; blocked_at: string };
 
-/** All notes in a corner, oldest first. */
-export async function listNotes(cornerId: string): Promise<NoteRow[]> {
+/** All notes in a circle, oldest first. */
+export async function listNotes(circleId: string): Promise<NoteRow[]> {
   const { data, error } = await supabase
     .from('notes')
     .select('id, session_id, sender_name, kind, body, audio_path, duration_ms, created_at, heard_at, thanked_at, hidden_at, held_reason')
-    .eq('corner_id', cornerId)
+    .eq('circle_id', circleId)
     .order('created_at');
   if (error) throw error;
   return data;
@@ -76,23 +76,23 @@ export async function signedAudioUrls(paths: string[]): Promise<string[]> {
   });
 }
 
-/** The shared streak of one of the athlete's corners. */
-export async function getCornerStreak(cornerId: string): Promise<Streak> {
-  const { data, error } = await supabase.rpc('my_corner_streaks');
+/** The shared streak of one of the athlete's circles. */
+export async function getCircleStreak(circleId: string): Promise<Streak> {
+  const { data, error } = await supabase.rpc('my_circle_streaks');
   if (error) throw error;
-  const row = (data as { corner_id: string; streak_weeks: number; this_week_kept: boolean }[]).find((r) => r.corner_id === cornerId);
+  const row = (data as { circle_id: string; streak_weeks: number; this_week_kept: boolean }[]).find((r) => r.circle_id === circleId);
   return { streakWeeks: row?.streak_weeks ?? 0, thisWeekKept: row?.this_week_kept ?? false };
 }
 
-/** The corner's training sessions, earliest first. */
-export async function listSessions(cornerId: string): Promise<PlanSession[]> {
-  const { data, error } = await supabase.from('sessions').select('id, day, kind, minutes').eq('corner_id', cornerId).order('day');
+/** The circle's training sessions, earliest first. */
+export async function listSessions(circleId: string): Promise<PlanSession[]> {
+  const { data, error } = await supabase.from('sessions').select('id, day, kind, minutes').eq('circle_id', circleId).order('day');
   if (error) throw error;
   return data as PlanSession[];
 }
 
-export async function setSession(cornerId: string, day: string, kind: Kind, minutes: number): Promise<void> {
-  const { error } = await supabase.rpc('set_session', { p_corner_id: cornerId, p_day: day, p_kind: kind, p_minutes: minutes });
+export async function setSession(circleId: string, day: string, kind: Kind, minutes: number): Promise<void> {
+  const { error } = await supabase.rpc('set_session', { p_circle_id: circleId, p_day: day, p_kind: kind, p_minutes: minutes });
   if (error) throw error;
 }
 
@@ -102,8 +102,8 @@ export async function removeSession(sessionId: string): Promise<void> {
 }
 
 /** Fill the calendar from a usual week, starting today. */
-export async function setUsualWeek(cornerId: string, week: UsualWeek, from: string): Promise<void> {
-  const { error } = await supabase.rpc('set_usual_week', { p_corner_id: cornerId, p_week: week, p_from: from });
+export async function setUsualWeek(circleId: string, week: UsualWeek, from: string): Promise<void> {
+  const { error } = await supabase.rpc('set_usual_week', { p_circle_id: circleId, p_week: week, p_from: from });
   if (error) throw error;
 }
 
@@ -123,8 +123,8 @@ export async function fetchCalendar(link: string): Promise<string> {
 }
 
 /** Replace the plan from `from` with sessions brought in from a calendar. Returns how many there are now. */
-export async function importPlan(cornerId: string, sessions: { day: string; kind: Kind; minutes: number }[], from: string): Promise<number> {
-  const { data, error } = await supabase.rpc('import_plan', { p_corner_id: cornerId, p_sessions: sessions, p_from: from });
+export async function importPlan(circleId: string, sessions: { day: string; kind: Kind; minutes: number }[], from: string): Promise<number> {
+  const { data, error } = await supabase.rpc('import_plan', { p_circle_id: circleId, p_sessions: sessions, p_from: from });
   if (error) throw error;
   return data as number;
 }
@@ -159,11 +159,11 @@ export async function removeSender(noteId: string): Promise<number> {
 }
 
 /** The people removed from a circle, most recent first. */
-export async function listRemovedSenders(cornerId: string): Promise<RemovedSender[]> {
+export async function listRemovedSenders(circleId: string): Promise<RemovedSender[]> {
   const { data, error } = await supabase
     .from('blocked_senders')
     .select('id, sender_name, blocked_at')
-    .eq('corner_id', cornerId)
+    .eq('circle_id', circleId)
     .order('blocked_at', { ascending: false });
   if (error) throw error;
   return data;
@@ -176,21 +176,21 @@ export async function letBackIn(removedId: string): Promise<void> {
 }
 
 /** Delete a goal with its plan and every message in it. */
-export async function deleteCorner(cornerId: string): Promise<void> {
-  const { error } = await supabase.rpc('delete_corner', { p_corner_id: cornerId });
+export async function deleteCircle(circleId: string): Promise<void> {
+  const { error } = await supabase.rpc('delete_circle', { p_circle_id: circleId });
   if (error) throw error;
 }
 
 /** A new share link; the old one stops working. Returns the new token. */
-export async function newShareToken(cornerId: string): Promise<string> {
-  const { data, error } = await supabase.rpc('new_share_token', { p_corner_id: cornerId });
+export async function newShareToken(circleId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('new_share_token', { p_circle_id: circleId });
   if (error) throw error;
   return data as string;
 }
 
 /** Bring a goal to this browser or phone with its owner token ("your own link"). */
-export async function claimCorner(ownerToken: string): Promise<void> {
-  const { error } = await supabase.rpc('claim_corner', { p_owner_token: ownerToken });
+export async function claimCircle(ownerToken: string): Promise<void> {
+  const { error } = await supabase.rpc('claim_circle', { p_owner_token: ownerToken });
   if (error) throw error;
 }
 
@@ -214,8 +214,8 @@ export async function removePushSubscription(endpoint: string): Promise<void> {
 }
 
 /** Keep a note of where this athlete's first goal came from (013). Never fails the caller. */
-export async function recordCircleSource(cornerId: string, source: string, fromToken: string | null): Promise<void> {
-  const { error } = await supabase.rpc('record_circle_source', { p_corner_id: cornerId, p_source: source, p_from_token: fromToken });
+export async function recordCircleSource(circleId: string, source: string, fromToken: string | null): Promise<void> {
+  const { error } = await supabase.rpc('record_circle_source', { p_circle_id: circleId, p_source: source, p_from_token: fromToken });
   if (error) console.warn('record_circle_source', error.message);
 }
 
@@ -241,9 +241,9 @@ export async function replyWithText(noteId: string, body: string): Promise<void>
 }
 
 /** Reply with a voice message (mono WAV, at most 20 s): upload into the circle, then attach. */
-export async function replyWithVoice(cornerId: string, noteId: string, wav: Blob, durationMs: number): Promise<void> {
+export async function replyWithVoice(circleId: string, noteId: string, wav: Blob, durationMs: number): Promise<void> {
   const id = globalThis.crypto.randomUUID();
-  const path = `replies/${cornerId}/${id}.wav`;
+  const path = `replies/${circleId}/${id}.wav`;
   const { error: upError } = await supabase.storage.from('notes').upload(path, wav, { contentType: 'audio/wav' });
   if (upError) throw upError;
   const { error } = await supabase.rpc('reply_to_note', { p_note_id: noteId, p_audio_path: path, p_duration_ms: durationMs });

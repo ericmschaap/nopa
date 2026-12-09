@@ -3,12 +3,12 @@
 import { test, describe, after } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { admin, api, day, getNote, makeWav, newAthlete, newSenderKey, newAudioPath, rpc, seedCorner, seedSession, sendNote, sendText, sendVoice, setOpened, sql, uploadAudio } from './helpers.mjs';
+import { admin, api, day, getNote, makeWav, newAthlete, newSenderKey, newAudioPath, rpc, seedCircle, seedSession, sendNote, sendText, sendVoice, setOpened, sql, uploadAudio } from './helpers.mjs';
 
 describe('share-links: what a link reveals', () => {
   test('R2: a token gives the goal name and finish date', async () => {
-    const corner = await seedCorner(await newAthlete(), { name: 'Berlin Marathon', finish_date: '2027-09-26' });
-    const r = await rpc('get_corner_by_token', { p_token: corner.share_token });
+    const circle = await seedCircle(await newAthlete(), { name: 'Berlin Marathon', finish_date: '2027-09-26' });
+    const r = await rpc('get_circle_by_token', { p_token: circle.share_token });
     assert.equal(r.status, 200);
     assert.equal(r.json.length, 1);
     assert.equal(r.json[0].name, 'Berlin Marathon');
@@ -16,18 +16,18 @@ describe('share-links: what a link reveals', () => {
   });
 
   test('R3: an unknown token gives nothing', async () => {
-    const r = await rpc('get_corner_by_token', { p_token: 'nope' });
+    const r = await rpc('get_circle_by_token', { p_token: 'nope' });
     assert.deepEqual(r.json, []);
   });
 
   test('R4: the link exposes no ids, notes, names or contacts', async () => {
-    const corner = await seedCorner(await newAthlete());
-    await sendNote(corner, 'Anna');
-    const r = await rpc('get_corner_by_token', { p_token: corner.share_token });
+    const circle = await seedCircle(await newAthlete());
+    await sendNote(circle, 'Anna');
+    const r = await rpc('get_circle_by_token', { p_token: circle.share_token });
     for (const key of Object.keys(r.json[0])) {
       assert.ok(['name', 'athlete_name', 'finish_date', 'streak_weeks', 'this_week_kept'].includes(key), `unexpected field ${key}`);
     }
-    for (const table of ['corners', 'notes', 'note_contacts']) {
+    for (const table of ['circles', 'notes', 'note_contacts']) {
       const t = await api(`/rest/v1/${table}?select=*`);
       assert.ok(!t.ok || t.json.length === 0, `anon can read ${table}`);
     }
@@ -35,11 +35,11 @@ describe('share-links: what a link reveals', () => {
 });
 
 describe('recording: sending a message with no account', () => {
-  test('R2: a voice message is stored against the corner with the first name', async () => {
-    const corner = await seedCorner(await newAthlete());
-    const sent = await sendVoice(corner, '  Anna ');
+  test('R2: a voice message is stored against the circle with the first name', async () => {
+    const circle = await seedCircle(await newAthlete());
+    const sent = await sendVoice(circle, '  Anna ');
     const note = await getNote(sent.id);
-    assert.equal(note.corner_id, corner.id);
+    assert.equal(note.circle_id, circle.id);
     assert.equal(note.sender_name, 'Anna');
     assert.equal(note.kind, 'voice');
     assert.equal(note.heard_at, null);
@@ -49,8 +49,8 @@ describe('recording: sending a message with no account', () => {
   });
 
   test('R7: a written message needs no upload', async () => {
-    const corner = await seedCorner(await newAthlete());
-    const sent = await sendText(corner, 'Ben', '  Proud of you. Enjoy the long one!  ');
+    const circle = await seedCircle(await newAthlete());
+    const sent = await sendText(circle, 'Ben', '  Proud of you. Enjoy the long one!  ');
     const note = await getNote(sent.id);
     assert.equal(note.kind, 'text');
     assert.equal(note.body, 'Proud of you. Enjoy the long one!');
@@ -58,78 +58,78 @@ describe('recording: sending a message with no account', () => {
   });
 
   test('R7: an empty or over-long written message is refused', async () => {
-    const corner = await seedCorner(await newAthlete());
-    const empty = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Ben', p_body: '   ' });
+    const circle = await seedCircle(await newAthlete());
+    const empty = await rpc('submit_message', { p_token: circle.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Ben', p_body: '   ' });
     assert.match(empty.json.message, /message_empty/);
-    const long = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Ben', p_body: 'x'.repeat(1001) });
+    const long = await rpc('submit_message', { p_token: circle.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Ben', p_body: 'x'.repeat(1001) });
     assert.equal(long.ok, false);
   });
 
   test('R2: no first name, nothing stored', async () => {
-    const corner = await seedCorner(await newAthlete());
-    const r = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: newSenderKey(), p_sender_name: '  ', p_body: 'Hi' });
+    const circle = await seedCircle(await newAthlete());
+    const r = await rpc('submit_message', { p_token: circle.share_token, p_sender_key: newSenderKey(), p_sender_name: '  ', p_body: 'Hi' });
     assert.equal(r.ok, false);
     assert.match(r.json.message, /sender_name_required/);
   });
 
-  test('a voice message needs a real corner and an upload made with its link', async () => {
-    const corner = await seedCorner(await newAthlete());
-    const other = await seedCorner(await newAthlete());
-    const path = newAudioPath(corner);
+  test('a voice message needs a real circle and an upload made with its link', async () => {
+    const circle = await seedCircle(await newAthlete());
+    const other = await seedCircle(await newAthlete());
+    const path = newAudioPath(circle);
     await uploadAudio(path, makeWav());
     const bad = await rpc('submit_message', { p_token: 'nope', p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 1000 });
-    assert.match(bad.json.message, /corner_not_found/);
-    const noFile = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_audio_path: newAudioPath(corner), p_duration_ms: 1000 });
+    assert.match(bad.json.message, /circle_not_found/);
+    const noFile = await rpc('submit_message', { p_token: circle.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_audio_path: newAudioPath(circle), p_duration_ms: 1000 });
     assert.match(noFile.json.message, /audio_not_found/);
     const notTheirs = await rpc('submit_message', { p_token: other.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 1000 });
     assert.match(notTheirs.json.message, /audio_not_found/);
-    const tooLong = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 120000 });
+    const tooLong = await rpc('submit_message', { p_token: circle.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 120000 });
     assert.equal(tooLong.ok, false);
-    const both = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 1000, p_body: 'hi' });
+    const both = await rpc('submit_message', { p_token: circle.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 1000, p_body: 'hi' });
     assert.match(both.json.message, /voice_or_text/);
   });
 
   test('R5: uploads need a real link, only WAV, and anon cannot read them back', async () => {
-    const corner = await seedCorner(await newAthlete());
-    const path = newAudioPath(corner);
+    const circle = await seedCircle(await newAthlete());
+    const path = newAudioPath(circle);
     assert.equal((await uploadAudio(path, makeWav())).ok, true);
     assert.equal((await uploadAudio(`inbox/${'0'.repeat(20)}/${crypto.randomUUID()}.wav`, makeWav())).ok, false, 'unknown link');
     assert.equal((await uploadAudio(`inbox/${crypto.randomUUID()}.wav`, makeWav())).ok, false, 'no link');
     assert.equal((await uploadAudio('elsewhere/x.wav', makeWav())).ok, false);
-    assert.equal((await uploadAudio(newAudioPath(corner), makeWav(), { headers: { 'content-type': 'video/mp4' } })).ok, false);
+    assert.equal((await uploadAudio(newAudioPath(circle), makeWav(), { headers: { 'content-type': 'video/mp4' } })).ok, false);
     assert.equal((await api(`/storage/v1/object/notes/${path}`)).ok, false);
     assert.equal((await uploadAudio(path, makeWav(), { headers: { 'x-upsert': 'true' } })).ok, false);
   });
 
   test('R5: at most 20 uploads an hour per link', async () => {
-    const corner = await seedCorner(await newAthlete());
-    for (let i = 0; i < 20; i++) assert.equal((await uploadAudio(newAudioPath(corner), makeWav(0.1))).ok, true, `upload ${i + 1}`);
-    assert.equal((await uploadAudio(newAudioPath(corner), makeWav(0.1))).ok, false);
+    const circle = await seedCircle(await newAthlete());
+    for (let i = 0; i < 20; i++) assert.equal((await uploadAudio(newAudioPath(circle), makeWav(0.1))).ok, true, `upload ${i + 1}`);
+    assert.equal((await uploadAudio(newAudioPath(circle), makeWav(0.1))).ok, false);
   });
 
   test('R8: at most 30 messages an hour per circle', async () => {
-    const corner = await seedCorner(await newAthlete());
-    for (let i = 0; i < 30; i++) await sendText(corner, 'Anna', `Message ${i}`);
-    const r = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_body: 'one more' });
+    const circle = await seedCircle(await newAthlete());
+    for (let i = 0; i < 30; i++) await sendText(circle, 'Anna', `Message ${i}`);
+    const r = await rpc('submit_message', { p_token: circle.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_body: 'one more' });
     assert.match(r.json.message, /too_many_messages/);
   });
 
   test('R3: contacts are no longer collected, and the old entry points are closed', async () => {
-    const corner = await seedCorner(await newAthlete());
-    const id = await sendNote(corner);
+    const circle = await seedCircle(await newAthlete());
+    const id = await sendNote(circle);
     assert.equal((await rpc('add_note_contact', { p_note_id: id, p_contact: 'a@b.c' })).ok, false);
-    const path = newAudioPath(corner);
+    const path = newAudioPath(circle);
     await uploadAudio(path, makeWav());
-    assert.equal((await rpc('submit_note', { p_token: corner.share_token, p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 1000 })).ok, false);
+    assert.equal((await rpc('submit_note', { p_token: circle.share_token, p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 1000 })).ok, false);
     const r = await api(`/rest/v1/note_contacts?select=*`);
     assert.ok(!r.ok || r.json.length === 0);
   });
 
   test('R9: a sender sees when their message was opened, and nothing else', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a);
-    const first = await sendText(corner, 'Anna');
-    const second = await sendText(corner, 'Anna', 'Another');
+    const circle = await seedCircle(a);
+    const first = await sendText(circle, 'Anna');
+    const second = await sendText(circle, 'Anna', 'Another');
     await rpc('mark_note_heard', { p_note_id: first.id }, { token: a.token });
     const r = await rpc('my_sent_messages', { p_delete_tokens: [first.delete_token, second.delete_token, 'f'.repeat(64)] });
     assert.equal(r.ok, true);
@@ -142,8 +142,8 @@ describe('recording: sending a message with no account', () => {
   });
 
   test('R10: a sender removes their message with its token; the audio is queued for removal', async () => {
-    const corner = await seedCorner(await newAthlete());
-    const sent = await sendVoice(corner);
+    const circle = await seedCircle(await newAthlete());
+    const sent = await sendVoice(circle);
     const { audio_path } = await getNote(sent.id);
     assert.equal((await rpc('remove_my_message', { p_delete_token: 'f'.repeat(64) })).json, false);
     assert.ok(await getNote(sent.id));
@@ -155,18 +155,18 @@ describe('recording: sending a message with no account', () => {
   });
 });
 
-describe('corners: athlete access', () => {
+describe('circles: athlete access', () => {
   const asAthlete = (a) => ({ token: a.token });
   const create = (a, body) =>
-    api('/rest/v1/corners', { ...asAthlete(a), method: 'POST', body, headers: { prefer: 'return=representation' } });
+    api('/rest/v1/circles', { ...asAthlete(a), method: 'POST', body, headers: { prefer: 'return=representation' } });
 
-  test('R1 + share-links R1: an athlete creates a corner and gets a share token', async () => {
+  test('R1 + share-links R1: an athlete creates a circle and gets a share token', async () => {
     const a = await newAthlete();
     const r = await create(a, { name: 'Berlin Marathon', finish_date: '2027-09-26' });
     assert.equal(r.status, 201);
     assert.equal(r.json[0].owner_id, a.id);
     assert.match(r.json[0].share_token, /^[0-9a-f]{20}$/);
-    const viaLink = await rpc('get_corner_by_token', { p_token: r.json[0].share_token });
+    const viaLink = await rpc('get_circle_by_token', { p_token: r.json[0].share_token });
     assert.equal(viaLink.json[0].name, 'Berlin Marathon');
   });
 
@@ -175,16 +175,16 @@ describe('corners: athlete access', () => {
     assert.equal((await create(a, { name: '  ', finish_date: '2027-09-26' })).ok, false);
     assert.equal((await create(a, { name: 'Goal' })).ok, false);
     assert.equal((await create(a, { name: 'Goal', finish_date: '2020-01-01' })).ok, false);
-    assert.deepEqual((await api('/rest/v1/corners', asAthlete(a))).json, []);
+    assert.deepEqual((await api('/rest/v1/circles', asAthlete(a))).json, []);
   });
 
-  test('R1: an athlete cannot create a corner for someone else, and anon cannot create one', async () => {
+  test('R1: an athlete cannot create a circle for someone else, and anon cannot create one', async () => {
     const [a, b] = [await newAthlete(), await newAthlete()];
     assert.equal((await create(a, { name: 'Goal', finish_date: '2027-09-26', owner_id: b.id })).ok, false);
-    assert.equal((await api('/rest/v1/corners', { method: 'POST', body: { name: 'Goal', finish_date: '2027-09-26' } })).ok, false);
+    assert.equal((await api('/rest/v1/circles', { method: 'POST', body: { name: 'Goal', finish_date: '2027-09-26' } })).ok, false);
   });
 
-  test('R3: several corners per athlete; each athlete sees only their own corners and notes', async () => {
+  test('R3: several circles per athlete; each athlete sees only their own circles and notes', async () => {
     const [a, b] = [await newAthlete(), await newAthlete()];
     const marathon = (await create(a, { name: 'Marathon', finish_date: '2027-09-26' })).json[0];
     const triathlon = (await create(a, { name: 'Triathlon', finish_date: '2027-07-01' })).json[0];
@@ -193,8 +193,8 @@ describe('corners: athlete access', () => {
     await sendNote(marathon, 'Anna');
     await sendNote(other, 'Ben');
 
-    const cornersA = (await api('/rest/v1/corners?order=name', asAthlete(a))).json;
-    assert.deepEqual(cornersA.map((c) => c.name), ['Marathon', 'Triathlon']);
+    const circlesA = (await api('/rest/v1/circles?order=name', asAthlete(a))).json;
+    assert.deepEqual(circlesA.map((c) => c.name), ['Marathon', 'Triathlon']);
     const notesA = (await api('/rest/v1/notes?select=sender_name', asAthlete(a))).json;
     assert.deepEqual(notesA.map((n) => n.sender_name), ['Anna']);
     const notesB = (await api('/rest/v1/notes?select=sender_name', asAthlete(b))).json;
@@ -203,8 +203,8 @@ describe('corners: athlete access', () => {
 
   test('the athlete reads written messages but never the delete token', async () => {
     const a = await newAthlete();
-    const corner = (await create(a, { name: 'Marathon', finish_date: '2027-09-26' })).json[0];
-    await sendText(corner, 'Anna', 'See you at the finish');
+    const circle = (await create(a, { name: 'Marathon', finish_date: '2027-09-26' })).json[0];
+    await sendText(circle, 'Anna', 'See you at the finish');
     const notes = (await api('/rest/v1/notes?select=sender_name,kind,body', asAthlete(a))).json;
     assert.deepEqual(notes, [{ sender_name: 'Anna', kind: 'text', body: 'See you at the finish' }]);
     assert.equal((await api('/rest/v1/notes?select=delete_token_hash', asAthlete(a))).ok, false);
@@ -212,24 +212,24 @@ describe('corners: athlete access', () => {
 
   test('R5: the athlete deletes a goal with everything in it; nobody else can', async () => {
     const [a, b] = [await newAthlete(), await newAthlete()];
-    const corner = await seedCorner(a);
-    await seedSession(corner, 1);
-    const voice = await sendVoice(corner);
+    const circle = await seedCircle(a);
+    await seedSession(circle, 1);
+    const voice = await sendVoice(circle);
     const { audio_path } = await getNote(voice.id);
-    assert.equal((await rpc('delete_corner', { p_corner_id: corner.id }, asAthlete(b))).ok, false);
-    assert.equal((await rpc('delete_corner', { p_corner_id: corner.id })).ok, false);
-    assert.equal((await rpc('delete_corner', { p_corner_id: corner.id }, asAthlete(a))).ok, true);
-    assert.deepEqual((await admin(`/rest/v1/corners?id=eq.${corner.id}`)).json, []);
-    assert.deepEqual((await admin(`/rest/v1/notes?corner_id=eq.${corner.id}`)).json, []);
-    assert.deepEqual((await admin(`/rest/v1/sessions?corner_id=eq.${corner.id}`)).json, []);
+    assert.equal((await rpc('delete_circle', { p_circle_id: circle.id }, asAthlete(b))).ok, false);
+    assert.equal((await rpc('delete_circle', { p_circle_id: circle.id })).ok, false);
+    assert.equal((await rpc('delete_circle', { p_circle_id: circle.id }, asAthlete(a))).ok, true);
+    assert.deepEqual((await admin(`/rest/v1/circles?id=eq.${circle.id}`)).json, []);
+    assert.deepEqual((await admin(`/rest/v1/notes?circle_id=eq.${circle.id}`)).json, []);
+    assert.deepEqual((await admin(`/rest/v1/sessions?circle_id=eq.${circle.id}`)).json, []);
     const queued = await admin(`/rest/v1/rpc/audio_to_purge`, { method: 'POST', body: {} });
     assert.ok(queued.json.some((r) => r.path === audio_path));
   });
 
   test('R6: the athlete removes a message from their circle; nobody else can', async () => {
     const [a, b] = [await newAthlete(), await newAthlete()];
-    const corner = await seedCorner(a);
-    const sent = await sendText(corner, 'Someone');
+    const circle = await seedCircle(a);
+    const sent = await sendText(circle, 'Someone');
     assert.equal((await rpc('remove_note', { p_note_id: sent.id }, asAthlete(b))).ok, false);
     assert.equal((await rpc('remove_note', { p_note_id: sent.id })).ok, false);
     assert.ok(await getNote(sent.id));
@@ -239,40 +239,40 @@ describe('corners: athlete access', () => {
 
   test('share-links R5: a new link replaces the old one, owner only', async () => {
     const [a, b] = [await newAthlete(), await newAthlete()];
-    const corner = await seedCorner(a);
-    assert.equal((await rpc('new_share_token', { p_corner_id: corner.id }, asAthlete(b))).ok, false);
-    const r = await rpc('new_share_token', { p_corner_id: corner.id }, asAthlete(a));
+    const circle = await seedCircle(a);
+    assert.equal((await rpc('new_share_token', { p_circle_id: circle.id }, asAthlete(b))).ok, false);
+    const r = await rpc('new_share_token', { p_circle_id: circle.id }, asAthlete(a));
     assert.match(r.json, /^[0-9a-f]{20}$/);
-    assert.deepEqual((await rpc('get_corner_by_token', { p_token: corner.share_token })).json, []);
-    assert.equal((await rpc('get_corner_by_token', { p_token: r.json })).json.length, 1);
+    assert.deepEqual((await rpc('get_circle_by_token', { p_token: circle.share_token })).json, []);
+    assert.equal((await rpc('get_circle_by_token', { p_token: r.json })).json.length, 1);
   });
 
   test('R7: "your own link" moves the goal to another browser; it is readable by the owner only', async () => {
     const [a, b] = [await newAthlete(), await newAthlete()];
-    const corner = (await create(a, { name: 'Marathon', finish_date: '2027-09-26' })).json[0];
-    assert.match(corner.owner_token, /^[0-9a-f]{64}$/);
-    assert.deepEqual((await api('/rest/v1/corners?select=owner_token', asAthlete(b))).json, []);
-    assert.equal((await rpc('claim_corner', { p_owner_token: corner.owner_token })).ok, false, 'anon cannot claim');
-    assert.equal((await rpc('claim_corner', { p_owner_token: 'f'.repeat(64) }, asAthlete(b))).ok, false);
-    assert.equal((await rpc('claim_corner', { p_owner_token: corner.owner_token }, asAthlete(b))).json, corner.id);
-    assert.deepEqual((await api('/rest/v1/corners?select=name', asAthlete(b))).json, [{ name: 'Marathon' }]);
-    assert.deepEqual((await api('/rest/v1/corners?select=name', asAthlete(a))).json, []);
+    const circle = (await create(a, { name: 'Marathon', finish_date: '2027-09-26' })).json[0];
+    assert.match(circle.owner_token, /^[0-9a-f]{64}$/);
+    assert.deepEqual((await api('/rest/v1/circles?select=owner_token', asAthlete(b))).json, []);
+    assert.equal((await rpc('claim_circle', { p_owner_token: circle.owner_token })).ok, false, 'anon cannot claim');
+    assert.equal((await rpc('claim_circle', { p_owner_token: 'f'.repeat(64) }, asAthlete(b))).ok, false);
+    assert.equal((await rpc('claim_circle', { p_owner_token: circle.owner_token }, asAthlete(b))).json, circle.id);
+    assert.deepEqual((await api('/rest/v1/circles?select=name', asAthlete(b))).json, [{ name: 'Marathon' }]);
+    assert.deepEqual((await api('/rest/v1/circles?select=name', asAthlete(a))).json, []);
   });
 });
 
 describe('clean-up and measurement', () => {
   test('events count what happens, with no names or content, and nobody can read them through the API', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a);
-    await rpc('log_link_opened', { p_token: corner.share_token });
+    const circle = await seedCircle(a);
+    await rpc('log_link_opened', { p_token: circle.share_token });
     await rpc('log_link_opened', { p_token: 'nope' });
-    const sent = await sendText(corner, 'Anna', 'secret words');
-    await sendVoice(corner, 'Ben');
+    const sent = await sendText(circle, 'Anna', 'secret words');
+    await sendVoice(circle, 'Ben');
     await rpc('mark_note_heard', { p_note_id: sent.id }, { token: a.token });
     await rpc('remove_my_message', { p_delete_token: sent.delete_token });
-    const events = (await admin(`/rest/v1/events?corner_id=eq.${corner.id}&order=id`)).json;
+    const events = (await admin(`/rest/v1/events?circle_id=eq.${circle.id}&order=id`)).json;
     assert.deepEqual(events.map((e) => e.kind), ['circle_created', 'link_opened', 'message_sent_text', 'message_sent_voice', 'message_opened', 'message_removed']);
-    assert.deepEqual(Object.keys(events[0]).sort(), ['corner_id', 'created_at', 'from_corner_id', 'id', 'kind', 'source']);
+    assert.deepEqual(Object.keys(events[0]).sort(), ['circle_id', 'created_at', 'from_circle_id', 'id', 'kind', 'source']);
     for (const token of [undefined, a.token]) {
       const r = await api('/rest/v1/events?select=*', { token });
       assert.ok(!r.ok || r.json.length === 0);
@@ -281,7 +281,7 @@ describe('clean-up and measurement', () => {
 
   test('idle anonymous accounts that own nothing are removed after 30 days; owners are kept', async () => {
     const [idle, owner, fresh] = [await newAthlete(), await newAthlete(), await newAthlete()];
-    await seedCorner(owner);
+    await seedCircle(owner);
     sql(`update auth.users set created_at = now() - interval '40 days', last_sign_in_at = now() - interval '40 days' where id in ('${idle.id}', '${owner.id}')`);
     assert.equal((await rpc('delete_idle_anonymous_users', {})).ok, false, 'anon cannot run it');
     assert.equal((await rpc('delete_idle_anonymous_users', {}, { token: idle.token })).ok, false, 'athletes cannot run it');
@@ -292,14 +292,14 @@ describe('clean-up and measurement', () => {
   });
 
   test('uploads never attached to a message are purged after a day', async () => {
-    const corner = await seedCorner(await newAthlete());
-    const path = newAudioPath(corner);
+    const circle = await seedCircle(await newAthlete());
+    const path = newAudioPath(circle);
     await uploadAudio(path, makeWav());
     const purge = async () => (await admin('/rest/v1/rpc/audio_to_purge', { method: 'POST', body: {} })).json.map((r) => r.path);
     assert.ok(!(await purge()).includes(path));
     sql(`update storage.objects set created_at = now() - interval '2 days' where name = '${path}'`);
     assert.ok((await purge()).includes(path));
-    const attached = await sendVoice(corner);
+    const attached = await sendVoice(circle);
     const { audio_path } = await getNote(attached.id);
     sql(`update storage.objects set created_at = now() - interval '2 days' where name = '${audio_path}'`);
     assert.ok(!(await purge()).includes(audio_path), 'audio of a live message stays');
@@ -326,14 +326,14 @@ describe('morning nudge', () => {
 
   test('R2: due in the morning of a training day with messages waiting, once a day', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a, { finish_date: '2030-01-01' });
+    const circle = await seedCircle(a, { finish_date: '2030-01-01' });
     const s = sub('b');
     await rpc('save_push_subscription', s, { token: a.token });
     const mineDue = async (hour) => (await due(hour)).filter((r) => r.endpoint === s.p_endpoint);
-    const today = await admin('/rest/v1/sessions', { method: 'POST', body: { corner_id: corner.id, day: utcToday(), kind: 'long', minutes: 75 }, headers: { prefer: 'return=representation' } });
+    const today = await admin('/rest/v1/sessions', { method: 'POST', body: { circle_id: circle.id, day: utcToday(), kind: 'long', minutes: 75 }, headers: { prefer: 'return=representation' } });
     assert.deepEqual(await mineDue(7), [], 'no messages yet');
-    await sendText(corner, 'Anna', 'Hi', { sessionId: today.json[0].id });
-    await sendText(corner, 'Ben', 'Any time');
+    await sendText(circle, 'Anna', 'Hi', { sessionId: today.json[0].id });
+    await sendText(circle, 'Ben', 'Any time');
     assert.deepEqual(await mineDue(6), [], 'too early');
     assert.deepEqual(await mineDue(13), [], 'too late');
     const [row] = await mineDue(7);
@@ -343,25 +343,25 @@ describe('morning nudge', () => {
   });
 
   test('keys: the public key is readable by anyone, only the server stores a pair, the first pair stays', async () => {
-    assert.equal((await rpc('nopa_save_vapid', { p_public: 'pub', p_private: 'priv' })).ok, false);
+    assert.equal((await rpc('korda_save_vapid', { p_public: 'pub', p_private: 'priv' })).ok, false);
     const a = await newAthlete();
-    assert.equal((await rpc('nopa_save_vapid', { p_public: 'pub', p_private: 'priv' }, { token: a.token })).ok, false);
-    assert.equal((await rpc('nopa_cron_settings', {}, { token: a.token })).ok, false, 'private key stays server-side');
+    assert.equal((await rpc('korda_save_vapid', { p_public: 'pub', p_private: 'priv' }, { token: a.token })).ok, false);
+    assert.equal((await rpc('korda_cron_settings', {}, { token: a.token })).ok, false, 'private key stays server-side');
     const before = (await rpc('vapid_public_key', {})).json;
-    await admin('/rest/v1/rpc/nopa_save_vapid', { method: 'POST', body: { p_public: 'pub-1', p_private: 'priv-1' } });
-    await admin('/rest/v1/rpc/nopa_save_vapid', { method: 'POST', body: { p_public: 'pub-2', p_private: 'priv-2' } });
+    await admin('/rest/v1/rpc/korda_save_vapid', { method: 'POST', body: { p_public: 'pub-1', p_private: 'priv-1' } });
+    await admin('/rest/v1/rpc/korda_save_vapid', { method: 'POST', body: { p_public: 'pub-2', p_private: 'priv-2' } });
     const key = (await rpc('vapid_public_key', {})).json;
     assert.equal(key, before ?? 'pub-1');
-    const [settings] = (await admin('/rest/v1/rpc/nopa_cron_settings', { method: 'POST', body: {} })).json;
+    const [settings] = (await admin('/rest/v1/rpc/korda_cron_settings', { method: 'POST', body: {} })).json;
     assert.equal(settings.vapid_public, key);
   });
 
   test('R2: no nudge on a rest day', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a);
+    const circle = await seedCircle(a);
     const s = sub('c');
     await rpc('save_push_subscription', s, { token: a.token });
-    await sendText(corner, 'Anna');
+    await sendText(circle, 'Anna');
     assert.deepEqual((await due(7)).filter((r) => r.endpoint === s.p_endpoint), []);
   });
 });
@@ -369,8 +369,8 @@ describe('morning nudge', () => {
 describe('session-playback: audio access', () => {
   test('R3: the owner can download a note; another athlete and anon cannot', async () => {
     const [a, b] = [await newAthlete(), await newAthlete()];
-    const corner = await seedCorner(a);
-    const note = await getNote(await sendNote(corner, 'Anna'));
+    const circle = await seedCircle(a);
+    const note = await getNote(await sendNote(circle, 'Anna'));
     const path = `/storage/v1/object/authenticated/notes/${note.audio_path}`;
 
     const mine = await fetch(`http://127.0.0.1:54321${path}`, { headers: { authorization: `Bearer ${a.token}` } });
@@ -393,8 +393,8 @@ describe('heard-tracking: marking a note heard', () => {
 
   test('R1 + R3: the owner marks a note heard and the time it was heard is kept', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a);
-    const id = await sendNote(corner, 'Anna', { createdAt: new Date(Date.now() - 3600e3).toISOString() });
+    const circle = await seedCircle(a);
+    const id = await sendNote(circle, 'Anna', { createdAt: new Date(Date.now() - 3600e3).toISOString() });
     const heardAt = new Date(Date.now() - 5 * 60e3).toISOString(); // heard 5 minutes ago, synced now
     const r = await mark(a, id, heardAt);
     assert.equal(r.ok, true);
@@ -403,7 +403,7 @@ describe('heard-tracking: marking a note heard', () => {
 
   test('R4: another athlete or a supporter cannot mark it', async () => {
     const [a, b] = [await newAthlete(), await newAthlete()];
-    const id = await sendNote(await seedCorner(a));
+    const id = await sendNote(await seedCircle(a));
     assert.equal((await mark(b, id)).ok, false);
     assert.equal((await mark(null, id)).ok, false);
     assert.equal((await getNote(id)).heard_at, null);
@@ -417,7 +417,7 @@ describe('heard-tracking: marking a note heard', () => {
 
   test('R4: marking again keeps the first time', async () => {
     const a = await newAthlete();
-    const id = await sendNote(await seedCorner(a), 'Anna', { createdAt: new Date(Date.now() - 3600e3).toISOString() });
+    const id = await sendNote(await seedCircle(a), 'Anna', { createdAt: new Date(Date.now() - 3600e3).toISOString() });
     const first = new Date(Date.now() - 30 * 60e3).toISOString();
     await mark(a, id, first);
     const again = await mark(a, id, new Date(Date.now() - 60e3).toISOString());
@@ -427,130 +427,130 @@ describe('heard-tracking: marking a note heard', () => {
 
   test('a heard time cannot be in the future or before the note existed', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a);
-    const future = await sendNote(corner);
+    const circle = await seedCircle(a);
+    const future = await sendNote(circle);
     await mark(a, future, new Date(Date.now() + 3600e3).toISOString());
     assert.ok(Math.abs(new Date((await getNote(future)).heard_at) - Date.now()) < 10_000);
-    const past = await sendNote(corner);
+    const past = await sendNote(circle);
     await mark(a, past, '2001-01-01T00:00:00Z');
     const n = await getNote(past);
     assert.equal(n.heard_at, n.created_at);
   });
 });
 
-describe('streak: one shared streak per corner', () => {
+describe('streak: one shared streak per circle', () => {
   const WEEK = 7 * 24 * 3600e3;
   const weeksAgo = (n) => new Date(Date.now() - n * WEEK).toISOString();
   /** A message the athlete opened at `at` (now by default). */
-  const opened = async (corner, name, at = new Date().toISOString()) => setOpened(await sendNote(corner, name), at);
-  const streakOf = async (corner) => {
-    const [row] = (await rpc('get_corner_by_token', { p_token: corner.share_token })).json;
+  const opened = async (circle, name, at = new Date().toISOString()) => setOpened(await sendNote(circle, name), at);
+  const streakOf = async (circle) => {
+    const [row] = (await rpc('get_circle_by_token', { p_token: circle.share_token })).json;
     return { weeks: row.streak_weeks, kept: row.this_week_kept };
   };
   /** The internal function with a fixed "today", through the service role. */
-  const streakOn = async (corner, today) => {
-    const r = await admin('/rest/v1/rpc/corner_streak', { method: 'POST', body: { p_corner_id: corner.id, p_today: today } });
+  const streakOn = async (circle, today) => {
+    const r = await admin('/rest/v1/rpc/circle_streak', { method: 'POST', body: { p_circle_id: circle.id, p_today: today } });
     return { weeks: r.json[0].streak_weeks, kept: r.json[0].this_week_kept };
   };
 
   test('R1: notes from different people in three weeks running make a streak of 3', async () => {
-    const corner = await seedCorner(await newAthlete());
-    await opened(corner, 'Anna', weeksAgo(2));
-    await opened(corner, 'Ben', weeksAgo(1));
-    await opened(corner, 'Anna');
-    assert.deepEqual(await streakOf(corner), { weeks: 3, kept: true });
+    const circle = await seedCircle(await newAthlete());
+    await opened(circle, 'Anna', weeksAgo(2));
+    await opened(circle, 'Ben', weeksAgo(1));
+    await opened(circle, 'Anna');
+    assert.deepEqual(await streakOf(circle), { weeks: 3, kept: true });
   });
 
   test('R1: three notes in the same week make a streak of 1', async () => {
-    const corner = await seedCorner(await newAthlete());
-    for (const name of ['Anna', 'Ben', 'Anna']) await opened(corner, name);
-    assert.deepEqual(await streakOf(corner), { weeks: 1, kept: true });
+    const circle = await seedCircle(await newAthlete());
+    for (const name of ['Anna', 'Ben', 'Anna']) await opened(circle, name);
+    assert.deepEqual(await streakOf(circle), { weeks: 1, kept: true });
   });
 
   test('R2: no note yet this week keeps the streak alive, reported as not yet kept', async () => {
-    const corner = await seedCorner(await newAthlete());
-    await opened(corner, 'Anna', weeksAgo(2));
-    await opened(corner, 'Ben', weeksAgo(1));
-    assert.deepEqual(await streakOf(corner), { weeks: 2, kept: false });
+    const circle = await seedCircle(await newAthlete());
+    await opened(circle, 'Anna', weeksAgo(2));
+    await opened(circle, 'Ben', weeksAgo(1));
+    assert.deepEqual(await streakOf(circle), { weeks: 2, kept: false });
   });
 
   test('R2: a whole week with no note breaks it', async () => {
-    const corner = await seedCorner(await newAthlete());
-    await opened(corner, 'Anna', weeksAgo(3));
-    await opened(corner, 'Ben', weeksAgo(2));
-    assert.deepEqual(await streakOf(corner), { weeks: 0, kept: false });
+    const circle = await seedCircle(await newAthlete());
+    await opened(circle, 'Anna', weeksAgo(3));
+    await opened(circle, 'Ben', weeksAgo(2));
+    assert.deepEqual(await streakOf(circle), { weeks: 0, kept: false });
   });
 
   test('R2: a streak restarts after a gap', async () => {
-    const corner = await seedCorner(await newAthlete());
-    await opened(corner, 'Anna', weeksAgo(4));
-    await opened(corner, 'Anna', weeksAgo(3));
-    await opened(corner, 'Ben', weeksAgo(1));
-    await opened(corner, 'Ben');
-    assert.deepEqual(await streakOf(corner), { weeks: 2, kept: true });
+    const circle = await seedCircle(await newAthlete());
+    await opened(circle, 'Anna', weeksAgo(4));
+    await opened(circle, 'Anna', weeksAgo(3));
+    await opened(circle, 'Ben', weeksAgo(1));
+    await opened(circle, 'Ben');
+    assert.deepEqual(await streakOf(circle), { weeks: 2, kept: true });
   });
 
   test('R1: messages sent but not opened do not count', async () => {
-    const corner = await seedCorner(await newAthlete());
-    await sendNote(corner, 'Anna');
-    await sendText(corner, 'Ben');
-    assert.deepEqual(await streakOf(corner), { weeks: 0, kept: false });
+    const circle = await seedCircle(await newAthlete());
+    await sendNote(circle, 'Anna');
+    await sendText(circle, 'Ben');
+    assert.deepEqual(await streakOf(circle), { weeks: 0, kept: false });
   });
 
-  test('R2: a corner with no notes has no streak', async () => {
-    const corner = await seedCorner(await newAthlete());
-    assert.deepEqual(await streakOf(corner), { weeks: 0, kept: false });
+  test('R2: a circle with no notes has no streak', async () => {
+    const circle = await seedCircle(await newAthlete());
+    assert.deepEqual(await streakOf(circle), { weeks: 0, kept: false });
   });
 
   test('R1: weeks run Monday to Sunday in UTC', async () => {
-    const corner = await seedCorner(await newAthlete());
-    await opened(corner, 'Anna', '2026-11-15T23:59:59Z'); // Sunday: week of 9 Nov
-    await opened(corner, 'Ben', '2026-11-16T00:00:00Z');  // Monday: week of 16 Nov
-    assert.deepEqual(await streakOn(corner, '2026-11-16'), { weeks: 2, kept: true });
-    assert.deepEqual(await streakOn(corner, '2026-11-22'), { weeks: 2, kept: true });  // Sunday, same week
-    assert.deepEqual(await streakOn(corner, '2026-11-23'), { weeks: 2, kept: false }); // Monday, new week opens
-    assert.deepEqual(await streakOn(corner, '2026-11-29'), { weeks: 2, kept: false }); // still open on Sunday
-    assert.deepEqual(await streakOn(corner, '2026-11-30'), { weeks: 0, kept: false }); // a week passed empty
-    assert.deepEqual(await streakOn(corner, '2026-11-15'), { weeks: 1, kept: true });  // before the second note's week
+    const circle = await seedCircle(await newAthlete());
+    await opened(circle, 'Anna', '2026-11-15T23:59:59Z'); // Sunday: week of 9 Nov
+    await opened(circle, 'Ben', '2026-11-16T00:00:00Z');  // Monday: week of 16 Nov
+    assert.deepEqual(await streakOn(circle, '2026-11-16'), { weeks: 2, kept: true });
+    assert.deepEqual(await streakOn(circle, '2026-11-22'), { weeks: 2, kept: true });  // Sunday, same week
+    assert.deepEqual(await streakOn(circle, '2026-11-23'), { weeks: 2, kept: false }); // Monday, new week opens
+    assert.deepEqual(await streakOn(circle, '2026-11-29'), { weeks: 2, kept: false }); // still open on Sunday
+    assert.deepEqual(await streakOn(circle, '2026-11-30'), { weeks: 0, kept: false }); // a week passed empty
+    assert.deepEqual(await streakOn(circle, '2026-11-15'), { weeks: 1, kept: true });  // before the second note's week
   });
 
   test('R3: nothing is computed or returned per sender', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a);
-    await opened(corner, 'Anna');
-    const link = (await rpc('get_corner_by_token', { p_token: corner.share_token })).json[0];
+    const circle = await seedCircle(a);
+    await opened(circle, 'Anna');
+    const link = (await rpc('get_circle_by_token', { p_token: circle.share_token })).json[0];
     assert.deepEqual(Object.keys(link).sort(), ['athlete_name', 'finish_date', 'name', 'streak_weeks', 'this_week_kept']);
-    const mine = (await rpc('my_corner_streaks', {}, { token: a.token })).json[0];
-    assert.deepEqual(Object.keys(mine).sort(), ['corner_id', 'streak_weeks', 'this_week_kept']);
+    const mine = (await rpc('my_circle_streaks', {}, { token: a.token })).json[0];
+    assert.deepEqual(Object.keys(mine).sort(), ['circle_id', 'streak_weeks', 'this_week_kept']);
   });
 
-  test('R4: the athlete gets the streak of their own corners only; the internal function is closed', async () => {
+  test('R4: the athlete gets the streak of their own circles only; the internal function is closed', async () => {
     const [a, b] = [await newAthlete(), await newAthlete()];
-    const mine = await seedCorner(a);
-    const theirs = await seedCorner(b);
+    const mine = await seedCircle(a);
+    const theirs = await seedCircle(b);
     await opened(mine, 'Anna', weeksAgo(1));
     await opened(mine, 'Ben');
     await opened(theirs, 'Chloé');
-    const r = await rpc('my_corner_streaks', {}, { token: a.token });
-    assert.deepEqual(r.json, [{ corner_id: mine.id, streak_weeks: 2, this_week_kept: true }]);
-    assert.equal((await rpc('my_corner_streaks', {})).ok, false);
-    assert.equal((await rpc('corner_streak', { p_corner_id: theirs.id }, { token: a.token })).ok, false);
-    assert.equal((await rpc('corner_streak', { p_corner_id: theirs.id })).ok, false);
+    const r = await rpc('my_circle_streaks', {}, { token: a.token });
+    assert.deepEqual(r.json, [{ circle_id: mine.id, streak_weeks: 2, this_week_kept: true }]);
+    assert.equal((await rpc('my_circle_streaks', {})).ok, false);
+    assert.equal((await rpc('circle_streak', { p_circle_id: theirs.id }, { token: a.token })).ok, false);
+    assert.equal((await rpc('circle_streak', { p_circle_id: theirs.id })).ok, false);
   });
 });
 
 describe('plan: sessions and messages left for a day', () => {
   const as = (a) => ({ token: a.token });
   const WEEK = [null, { kind: 'hard', minutes: 45 }, null, { kind: 'easy', minutes: 30 }, null, null, { kind: 'long', minutes: 75 }];
-  const plan = async (corner) => (await rpc('get_plan_by_token', { p_token: corner.share_token })).json;
-  const mine = async (a, corner) => (await api(`/rest/v1/sessions?corner_id=eq.${corner.id}&order=day`, as(a))).json;
+  const plan = async (circle) => (await rpc('get_plan_by_token', { p_token: circle.share_token })).json;
+  const mine = async (a, circle) => (await api(`/rest/v1/sessions?circle_id=eq.${circle.id}&order=day`, as(a))).json;
 
   test('R1: a usual week fills the calendar, three sessions a week, all the way to the finish day', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a, { finish_date: day(200) });
-    const r = await rpc('set_usual_week', { p_corner_id: corner.id, p_week: WEEK, p_from: day(0) }, as(a));
+    const circle = await seedCircle(a, { finish_date: day(200) });
+    const r = await rpc('set_usual_week', { p_circle_id: circle.id, p_week: WEEK, p_from: day(0) }, as(a));
     assert.equal(r.ok, true);
-    const sessions = await mine(a, corner);
+    const sessions = await mine(a, circle);
     assert.equal(sessions.length, r.json);
     assert.ok(sessions.length >= 84 && sessions.length <= 87, `got ${sessions.length}`);
     assert.ok(sessions.at(-1).day > day(193) && sessions.at(-1).day <= day(200), `last ${sessions.at(-1).day}`);
@@ -562,52 +562,52 @@ describe('plan: sessions and messages left for a day', () => {
 
   test('R1: the plan stops at the finish day', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a, { finish_date: day(9) });
-    await rpc('set_usual_week', { p_corner_id: corner.id, p_week: WEEK.map(() => ({ kind: 'easy', minutes: 20 })), p_from: day(0) }, as(a));
-    const sessions = await mine(a, corner);
+    const circle = await seedCircle(a, { finish_date: day(9) });
+    await rpc('set_usual_week', { p_circle_id: circle.id, p_week: WEEK.map(() => ({ kind: 'easy', minutes: 20 })), p_from: day(0) }, as(a));
+    const sessions = await mine(a, circle);
     assert.equal(sessions.length, 10);
     assert.equal(sessions.at(-1).day, day(9));
   });
 
   test('R2: one day can be added, changed and taken off', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a);
-    const id = (await rpc('set_session', { p_corner_id: corner.id, p_day: day(2), p_kind: 'hard', p_minutes: 45 }, as(a))).json;
-    const same = (await rpc('set_session', { p_corner_id: corner.id, p_day: day(2), p_kind: 'long', p_minutes: 90 }, as(a))).json;
+    const circle = await seedCircle(a);
+    const id = (await rpc('set_session', { p_circle_id: circle.id, p_day: day(2), p_kind: 'hard', p_minutes: 45 }, as(a))).json;
+    const same = (await rpc('set_session', { p_circle_id: circle.id, p_day: day(2), p_kind: 'long', p_minutes: 90 }, as(a))).json;
     assert.equal(same, id);
-    assert.deepEqual((await mine(a, corner)).map((s) => [s.day, s.kind, s.minutes]), [[day(2), 'long', 90]]);
-    assert.equal((await rpc('set_session', { p_corner_id: corner.id, p_day: day(3), p_kind: 'sprint', p_minutes: 45 }, as(a))).ok, false);
+    assert.deepEqual((await mine(a, circle)).map((s) => [s.day, s.kind, s.minutes]), [[day(2), 'long', 90]]);
+    assert.equal((await rpc('set_session', { p_circle_id: circle.id, p_day: day(3), p_kind: 'sprint', p_minutes: 45 }, as(a))).ok, false);
     await rpc('remove_session', { p_session_id: id }, as(a));
-    assert.deepEqual(await mine(a, corner), []);
+    assert.deepEqual(await mine(a, circle), []);
   });
 
   test('R3: only the owner can change or read a plan directly', async () => {
     const [a, b] = [await newAthlete(), await newAthlete()];
-    const corner = await seedCorner(a);
-    const s = await seedSession(corner, 1);
-    assert.equal((await rpc('set_session', { p_corner_id: corner.id, p_day: day(2), p_kind: 'easy', p_minutes: 30 }, as(b))).ok, false);
-    assert.equal((await rpc('set_usual_week', { p_corner_id: corner.id, p_week: WEEK, p_from: day(0) }, as(b))).ok, false);
-    assert.equal((await rpc('set_session', { p_corner_id: corner.id, p_day: day(2), p_kind: 'easy', p_minutes: 30 })).ok, false);
+    const circle = await seedCircle(a);
+    const s = await seedSession(circle, 1);
+    assert.equal((await rpc('set_session', { p_circle_id: circle.id, p_day: day(2), p_kind: 'easy', p_minutes: 30 }, as(b))).ok, false);
+    assert.equal((await rpc('set_usual_week', { p_circle_id: circle.id, p_week: WEEK, p_from: day(0) }, as(b))).ok, false);
+    assert.equal((await rpc('set_session', { p_circle_id: circle.id, p_day: day(2), p_kind: 'easy', p_minutes: 30 })).ok, false);
     await rpc('remove_session', { p_session_id: s.id }, as(b));
-    assert.equal((await mine(a, corner)).length, 1);
-    assert.deepEqual(await mine(b, corner), []);
-    const direct = await api('/rest/v1/sessions', { ...as(a), method: 'POST', body: { corner_id: corner.id, day: day(5), kind: 'easy', minutes: 30 } });
+    assert.equal((await mine(a, circle)).length, 1);
+    assert.deepEqual(await mine(b, circle), []);
+    const direct = await api('/rest/v1/sessions', { ...as(a), method: 'POST', body: { circle_id: circle.id, day: day(5), kind: 'easy', minutes: 30 } });
     assert.equal(direct.ok, false);
     const anon = await api('/rest/v1/sessions?select=*');
     assert.ok(!anon.ok || anon.json.length === 0);
   });
 
   test('R4: the link shows upcoming sessions with how many messages each has, never from whom', async () => {
-    const corner = await seedCorner(await newAthlete());
-    await seedSession(corner, -5, 'easy', 30);
-    const hard = await seedSession(corner, 1, 'hard', 45);
-    const long = await seedSession(corner, 4, 'long', 75);
-    await seedSession(corner, 70, 'easy', 30);
-    await seedSession(corner, 400, 'easy', 30); // after the finish day
-    await sendNote(corner, 'Anna', { sessionId: long.id });
-    await sendNote(corner, 'Mum', { sessionId: long.id });
-    await sendNote(corner, 'Ben');
-    const rows = await plan(corner);
+    const circle = await seedCircle(await newAthlete());
+    await seedSession(circle, -5, 'easy', 30);
+    const hard = await seedSession(circle, 1, 'hard', 45);
+    const long = await seedSession(circle, 4, 'long', 75);
+    await seedSession(circle, 70, 'easy', 30);
+    await seedSession(circle, 400, 'easy', 30); // after the finish day
+    await sendNote(circle, 'Anna', { sessionId: long.id });
+    await sendNote(circle, 'Mum', { sessionId: long.id });
+    await sendNote(circle, 'Ben');
+    const rows = await plan(circle);
     assert.deepEqual(rows.map((r) => [r.day, r.kind, r.minutes, r.messages]), [[day(1), 'hard', 45, 0], [day(4), 'long', 75, 2], [day(70), 'easy', 30, 0]]);
     assert.deepEqual(Object.keys(rows[0]).sort(), ['day', 'id', 'kind', 'messages', 'minutes']);
     assert.equal(rows[0].id, hard.id);
@@ -616,42 +616,42 @@ describe('plan: sessions and messages left for a day', () => {
 
   test('R4: an opened message no longer counts on the link', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a);
-    const s = await seedSession(corner, 1);
-    const id = await sendNote(corner, 'Anna', { sessionId: s.id });
+    const circle = await seedCircle(a);
+    const s = await seedSession(circle, 1);
+    const id = await sendNote(circle, 'Anna', { sessionId: s.id });
     await rpc('mark_note_heard', { p_note_id: id }, as(a));
-    assert.equal((await plan(corner))[0].messages, 0);
+    assert.equal((await plan(circle))[0].messages, 0);
   });
 
   test('recording R6: a message is stored for the chosen session, or for any time', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a);
-    const s = await seedSession(corner, 2, 'hard', 45);
-    const forDay = await sendNote(corner, 'Anna', { sessionId: s.id });
-    const anyTime = await sendNote(corner, 'Ben');
+    const circle = await seedCircle(a);
+    const s = await seedSession(circle, 2, 'hard', 45);
+    const forDay = await sendNote(circle, 'Anna', { sessionId: s.id });
+    const anyTime = await sendNote(circle, 'Ben');
     assert.equal((await getNote(forDay)).session_id, s.id);
     assert.equal((await getNote(anyTime)).session_id, null);
     const seen = (await api(`/rest/v1/notes?select=sender_name,session_id&order=created_at`, as(a))).json;
     assert.deepEqual(seen, [{ sender_name: 'Anna', session_id: s.id }, { sender_name: 'Ben', session_id: null }]);
   });
 
-  test("recording R6: a message cannot be left for another corner's session", async () => {
-    const corner = await seedCorner(await newAthlete());
-    const other = await seedSession(await seedCorner(await newAthlete()), 2);
-    const r = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_body: 'Hi', p_session_id: other.id });
+  test("recording R6: a message cannot be left for another circle's session", async () => {
+    const circle = await seedCircle(await newAthlete());
+    const other = await seedSession(await seedCircle(await newAthlete()), 2);
+    const r = await rpc('submit_message', { p_token: circle.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_body: 'Hi', p_session_id: other.id });
     assert.match(r.json.message, /session_not_found/);
   });
 
   test('R2: taking a day off, or changing the usual week, keeps the messages', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a);
-    await rpc('set_usual_week', { p_corner_id: corner.id, p_week: WEEK.map(() => ({ kind: 'easy', minutes: 30 })), p_from: day(0) }, as(a));
-    const sessions = await mine(a, corner);
+    const circle = await seedCircle(a);
+    await rpc('set_usual_week', { p_circle_id: circle.id, p_week: WEEK.map(() => ({ kind: 'easy', minutes: 30 })), p_from: day(0) }, as(a));
+    const sessions = await mine(a, circle);
     const tueOrLater = sessions.find((s) => (new Date(s.day + 'T00:00:00Z').getUTCDay() + 6) % 7 === 1);
     const wed = sessions.find((s) => (new Date(s.day + 'T00:00:00Z').getUTCDay() + 6) % 7 === 2);
-    const kept = await sendNote(corner, 'Anna', { sessionId: tueOrLater.id });
-    const moved = await sendNote(corner, 'Ben', { sessionId: wed.id });
-    await rpc('set_usual_week', { p_corner_id: corner.id, p_week: WEEK, p_from: day(0) }, as(a)); // Tuesday stays, Wednesday becomes rest
+    const kept = await sendNote(circle, 'Anna', { sessionId: tueOrLater.id });
+    const moved = await sendNote(circle, 'Ben', { sessionId: wed.id });
+    await rpc('set_usual_week', { p_circle_id: circle.id, p_week: WEEK, p_from: day(0) }, as(a)); // Tuesday stays, Wednesday becomes rest
     assert.equal((await getNote(kept)).session_id, tueOrLater.id);
     assert.equal((await getNote(moved)).session_id, null);
     await rpc('remove_session', { p_session_id: tueOrLater.id }, as(a));
@@ -660,14 +660,14 @@ describe('plan: sessions and messages left for a day', () => {
 
   test('R6: a plan brought in replaces the plan from today, keeping messages on days that stay', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a, { finish_date: day(30) });
-    const past = await seedSession(corner, -3, 'easy', 30);
-    const stays = await seedSession(corner, 2, 'easy', 30);
-    const goes = await seedSession(corner, 3, 'hard', 45);
-    const kept = await sendNote(corner, 'Anna', { sessionId: stays.id });
-    const moved = await sendNote(corner, 'Ben', { sessionId: goes.id });
+    const circle = await seedCircle(a, { finish_date: day(30) });
+    const past = await seedSession(circle, -3, 'easy', 30);
+    const stays = await seedSession(circle, 2, 'easy', 30);
+    const goes = await seedSession(circle, 3, 'hard', 45);
+    const kept = await sendNote(circle, 'Anna', { sessionId: stays.id });
+    const moved = await sendNote(circle, 'Ben', { sessionId: goes.id });
     const r = await rpc('import_plan', {
-      p_corner_id: corner.id, p_from: day(0),
+      p_circle_id: circle.id, p_from: day(0),
       p_sessions: [
         { day: day(2), kind: 'long', minutes: 110 },
         { day: day(5), kind: 'hard', minutes: 45 },
@@ -677,7 +677,7 @@ describe('plan: sessions and messages left for a day', () => {
     }, as(a));
     assert.equal(r.ok, true, JSON.stringify(r.json));
     assert.equal(r.json, 2);
-    const sessions = await mine(a, corner);
+    const sessions = await mine(a, circle);
     assert.deepEqual(sessions.map((s) => [s.day, s.kind, s.minutes]), [[day(-3), 'easy', 30], [day(2), 'long', 110], [day(5), 'easy', 30]]);
     assert.equal(sessions[0].id, past.id);
     assert.equal(sessions[1].id, stays.id);
@@ -687,56 +687,56 @@ describe('plan: sessions and messages left for a day', () => {
 
   test('R6: bringing in nothing in range changes nothing, and only the owner can bring in a plan', async () => {
     const [a, b] = [await newAthlete(), await newAthlete()];
-    const corner = await seedCorner(a, { finish_date: day(30) });
-    await seedSession(corner, 2, 'easy', 30);
-    const empty = await rpc('import_plan', { p_corner_id: corner.id, p_from: day(0), p_sessions: [{ day: day(60), kind: 'easy', minutes: 30 }] }, as(a));
+    const circle = await seedCircle(a, { finish_date: day(30) });
+    await seedSession(circle, 2, 'easy', 30);
+    const empty = await rpc('import_plan', { p_circle_id: circle.id, p_from: day(0), p_sessions: [{ day: day(60), kind: 'easy', minutes: 30 }] }, as(a));
     assert.equal(empty.ok, false);
     assert.match(empty.json.message, /nothing_to_import/);
-    const bad = await rpc('import_plan', { p_corner_id: corner.id, p_from: day(0), p_sessions: [{ day: day(3), kind: 'sprint', minutes: 30 }] }, as(a));
+    const bad = await rpc('import_plan', { p_circle_id: circle.id, p_from: day(0), p_sessions: [{ day: day(3), kind: 'sprint', minutes: 30 }] }, as(a));
     assert.equal(bad.ok, false);
-    const other = await rpc('import_plan', { p_corner_id: corner.id, p_from: day(0), p_sessions: [{ day: day(3), kind: 'easy', minutes: 30 }] }, as(b));
+    const other = await rpc('import_plan', { p_circle_id: circle.id, p_from: day(0), p_sessions: [{ day: day(3), kind: 'easy', minutes: 30 }] }, as(b));
     assert.equal(other.ok, false);
-    const anon = await rpc('import_plan', { p_corner_id: corner.id, p_from: day(0), p_sessions: [{ day: day(3), kind: 'easy', minutes: 30 }] });
+    const anon = await rpc('import_plan', { p_circle_id: circle.id, p_from: day(0), p_sessions: [{ day: day(3), kind: 'easy', minutes: 30 }] });
     assert.equal(anon.ok, false);
-    assert.deepEqual((await mine(a, corner)).map((s) => s.day), [day(2)]);
+    assert.deepEqual((await mine(a, circle)).map((s) => s.day), [day(2)]);
   });
 
-  test('corners R1: the athlete gives a first name with the goal, and the link shows it', async () => {
+  test('circles R1: the athlete gives a first name with the goal, and the link shows it', async () => {
     const a = await newAthlete();
-    const r = await api('/rest/v1/corners', { ...as(a), method: 'POST', body: { name: 'A long ride', finish_date: '2027-05-01', athlete_name: 'Sam' }, headers: { prefer: 'return=representation' } });
+    const r = await api('/rest/v1/circles', { ...as(a), method: 'POST', body: { name: 'A long ride', finish_date: '2027-05-01', athlete_name: 'Sam' }, headers: { prefer: 'return=representation' } });
     assert.equal(r.status, 201);
-    const link = (await rpc('get_corner_by_token', { p_token: r.json[0].share_token })).json[0];
+    const link = (await rpc('get_circle_by_token', { p_token: r.json[0].share_token })).json[0];
     assert.equal(link.athlete_name, 'Sam');
   });
 });
 
 describe('message-safety: the athlete stays in control', () => {
   const as = (a) => ({ token: a.token });
-  const plan = async (corner) => (await rpc('get_plan_by_token', { p_token: corner.share_token })).json;
-  const readNotes = async (a, corner) =>
-    (await api(`/rest/v1/notes?corner_id=eq.${corner.id}&select=id,sender_name,hidden_at&order=created_at`, as(a))).json;
+  const plan = async (circle) => (await rpc('get_plan_by_token', { p_token: circle.share_token })).json;
+  const readNotes = async (a, circle) =>
+    (await api(`/rest/v1/notes?circle_id=eq.${circle.id}&select=id,sender_name,hidden_at&order=created_at`, as(a))).json;
 
   test('R1: the athlete hides a message and brings it back; it stops counting on the link and in the nudge while hidden', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a);
-    const s = await seedSession(corner, 1);
-    const sent = await sendText(corner, 'Anna', 'Hi', { sessionId: s.id });
-    assert.equal((await plan(corner))[0].messages, 1);
+    const circle = await seedCircle(a);
+    const s = await seedSession(circle, 1);
+    const sent = await sendText(circle, 'Anna', 'Hi', { sessionId: s.id });
+    assert.equal((await plan(circle))[0].messages, 1);
     assert.equal((await rpc('hide_note', { p_note_id: sent.id }, as(a))).ok, true);
-    const [note] = await readNotes(a, corner);
+    const [note] = await readNotes(a, circle);
     assert.notEqual(note.hidden_at, null, 'the athlete sees it is hidden');
-    assert.equal((await plan(corner))[0].messages, 0);
-    const due = sql(`select count(*) from public.nudges_due(now() + interval '1 day') where goal = '${corner.name}'`);
+    assert.equal((await plan(circle))[0].messages, 0);
+    const due = sql(`select count(*) from public.nudges_due(now() + interval '1 day') where goal = '${circle.name}'`);
     assert.equal(due, '0', 'a hidden message does not make a morning nudge');
     assert.equal((await rpc('hide_note', { p_note_id: sent.id, p_hidden: false }, as(a))).ok, true);
-    assert.equal((await readNotes(a, corner))[0].hidden_at, null);
-    assert.equal((await plan(corner))[0].messages, 1);
+    assert.equal((await readNotes(a, circle))[0].hidden_at, null);
+    assert.equal((await plan(circle))[0].messages, 1);
   });
 
   test('R1: only the owner can hide a message', async () => {
     const [a, b] = [await newAthlete(), await newAthlete()];
-    const corner = await seedCorner(a);
-    const sent = await sendText(corner, 'Anna');
+    const circle = await seedCircle(a);
+    const sent = await sendText(circle, 'Anna');
     assert.equal((await rpc('hide_note', { p_note_id: sent.id }, as(b))).ok, false);
     assert.equal((await rpc('hide_note', { p_note_id: sent.id })).ok, false);
     assert.equal((await getNote(sent.id)).hidden_at, null);
@@ -744,30 +744,30 @@ describe('message-safety: the athlete stays in control', () => {
 
   test('R2: removing a sender takes every message from that browser and keeps it out, even after a new link', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a);
+    const circle = await seedCircle(a);
     const troll = newSenderKey();
-    const first = await sendText(corner, 'Bob', 'one', { senderKey: troll });
-    await sendVoice(corner, 'Bobby', { senderKey: troll });
-    const friend = await sendText(corner, 'Anna', 'Go well');
+    const first = await sendText(circle, 'Bob', 'one', { senderKey: troll });
+    await sendVoice(circle, 'Bobby', { senderKey: troll });
+    const friend = await sendText(circle, 'Anna', 'Go well');
     const removed = await rpc('remove_sender', { p_note_id: first.id }, as(a));
     assert.equal(removed.json, 2);
-    assert.deepEqual((await readNotes(a, corner)).map((n) => n.id), [friend.id]);
-    const audio = sql(`select count(*) from public.audio_to_delete where path like 'inbox/${corner.share_token}/%'`);
+    assert.deepEqual((await readNotes(a, circle)).map((n) => n.id), [friend.id]);
+    const audio = sql(`select count(*) from public.audio_to_delete where path like 'inbox/${circle.share_token}/%'`);
     assert.equal(audio, '1', 'their audio is queued for removal');
 
-    const again = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: troll, p_sender_name: 'Rob', p_body: 'hi' });
+    const again = await rpc('submit_message', { p_token: circle.share_token, p_sender_key: troll, p_sender_name: 'Rob', p_body: 'hi' });
     assert.match(again.json.message, /sender_removed/);
-    const token = (await rpc('new_share_token', { p_corner_id: corner.id }, as(a))).json;
+    const token = (await rpc('new_share_token', { p_circle_id: circle.id }, as(a))).json;
     const afterNewLink = await rpc('submit_message', { p_token: token, p_sender_key: troll, p_sender_name: 'Rob', p_body: 'hi' });
     assert.match(afterNewLink.json.message, /sender_removed/);
-    await sendText({ ...corner, share_token: token }, 'Anna', 'Still here');
+    await sendText({ ...circle, share_token: token }, 'Anna', 'Still here');
   });
 
   test('R2: the athlete sees whom they removed (name only) and can let them back in; nobody else can', async () => {
     const [a, b] = [await newAthlete(), await newAthlete()];
-    const corner = await seedCorner(a);
+    const circle = await seedCircle(a);
     const key = newSenderKey();
-    const sent = await sendText(corner, 'Bob', 'hi', { senderKey: key });
+    const sent = await sendText(circle, 'Bob', 'hi', { senderKey: key });
     assert.equal((await rpc('remove_sender', { p_note_id: sent.id }, as(b))).ok, false);
     assert.equal((await rpc('remove_sender', { p_note_id: sent.id })).ok, false);
     await rpc('remove_sender', { p_note_id: sent.id }, as(a));
@@ -781,13 +781,13 @@ describe('message-safety: the athlete stays in control', () => {
 
     assert.equal((await rpc('unblock_sender', { p_blocked_id: list[0].id }, as(b))).ok, false);
     assert.equal((await rpc('unblock_sender', { p_blocked_id: list[0].id }, as(a))).ok, true);
-    await sendText(corner, 'Bob', 'sorry', { senderKey: key });
+    await sendText(circle, 'Bob', 'sorry', { senderKey: key });
   });
 
   test('R2: a message from before sender keys is removed on its own, and the app is told nobody was blocked', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a);
-    const sent = await sendText(corner, 'Old');
+    const circle = await seedCircle(a);
+    const sent = await sendText(circle, 'Old');
     await admin(`/rest/v1/notes?id=eq.${sent.id}`, { method: 'PATCH', body: { sender_key_hash: null } });
     const r = await rpc('remove_sender', { p_note_id: sent.id }, as(a));
     assert.equal(r.json, 0);
@@ -795,30 +795,30 @@ describe('message-safety: the athlete stays in control', () => {
   });
 
   test('R3: a message needs a sender key', async () => {
-    const corner = await seedCorner(await newAthlete());
+    const circle = await seedCircle(await newAthlete());
     for (const key of [undefined, '', 'not-hex', 'ab']) {
-      const r = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: key, p_sender_name: 'Anna', p_body: 'hi' });
+      const r = await rpc('submit_message', { p_token: circle.share_token, p_sender_key: key, p_sender_name: 'Anna', p_body: 'hi' });
       assert.equal(r.ok, false, `key ${key}`);
     }
   });
 
   test('R3: at most 6 messages an hour from one browser, while others can still send', async () => {
-    const corner = await seedCorner(await newAthlete());
+    const circle = await seedCircle(await newAthlete());
     const key = newSenderKey();
-    for (let i = 0; i < 6; i++) await sendText(corner, 'Anna', `Message ${i}`, { senderKey: key });
-    const r = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: key, p_sender_name: 'Anna', p_body: 'one more' });
+    for (let i = 0; i < 6; i++) await sendText(circle, 'Anna', `Message ${i}`, { senderKey: key });
+    const r = await rpc('submit_message', { p_token: circle.share_token, p_sender_key: key, p_sender_name: 'Anna', p_body: 'one more' });
     assert.match(r.json.message, /too_many_messages_sender/);
-    await sendText(corner, 'Ben', 'my turn');
+    await sendText(circle, 'Ben', 'my turn');
   });
 
   test('R3: at most 20 a day from one browser and 100 a day per circle', async () => {
-    const corner = await seedCorner(await newAthlete());
+    const circle = await seedCircle(await newAthlete());
     const key = newSenderKey();
-    for (let i = 0; i < 20; i++) await sendText(corner, 'Anna', `m${i}`, { senderKey: key, createdAt: new Date(Date.now() - 2 * 3600e3).toISOString() });
-    const r = await rpc('submit_message', { p_token: corner.share_token, p_sender_key: key, p_sender_name: 'Anna', p_body: 'one more' });
+    for (let i = 0; i < 20; i++) await sendText(circle, 'Anna', `m${i}`, { senderKey: key, createdAt: new Date(Date.now() - 2 * 3600e3).toISOString() });
+    const r = await rpc('submit_message', { p_token: circle.share_token, p_sender_key: key, p_sender_name: 'Anna', p_body: 'one more' });
     assert.match(r.json.message, /too_many_messages_sender/);
 
-    const busy = await seedCorner(await newAthlete());
+    const busy = await seedCircle(await newAthlete());
     for (let i = 0; i < 100; i++) await sendText(busy, `F${i}`, 'hi', { createdAt: new Date(Date.now() - 2 * 3600e3).toISOString() });
     const full = await rpc('submit_message', { p_token: busy.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Z', p_body: 'hi' });
     assert.match(full.json.message, /^too_many_messages$/);
@@ -873,35 +873,35 @@ describe('early access: the front door list', () => {
 // ---------------------------------------------------------------------------------------------
 describe('013 share-links R7: where a circle came from', () => {
   test('a circle started after sending records the source and the circle it came from, once', async () => {
-    const sam = await seedCorner(await newAthlete());
+    const sam = await seedCircle(await newAthlete());
     const anna = await newAthlete();
-    const own = await seedCorner(anna, { name: 'A first 10K' });
-    const r = await rpc('record_circle_source', { p_corner_id: own.id, p_source: 'after_sending', p_from_token: sam.share_token }, { token: anna.token });
+    const own = await seedCircle(anna, { name: 'A first 10K' });
+    const r = await rpc('record_circle_source', { p_circle_id: own.id, p_source: 'after_sending', p_from_token: sam.share_token }, { token: anna.token });
     assert.equal(r.status, 204);
-    await rpc('record_circle_source', { p_corner_id: own.id, p_source: 'front_door' }, { token: anna.token });
-    const events = (await admin(`/rest/v1/events?corner_id=eq.${own.id}&kind=eq.circle_source`)).json;
+    await rpc('record_circle_source', { p_circle_id: own.id, p_source: 'front_door' }, { token: anna.token });
+    const events = (await admin(`/rest/v1/events?circle_id=eq.${own.id}&kind=eq.circle_source`)).json;
     assert.equal(events.length, 1);
     assert.equal(events[0].source, 'after_sending');
-    assert.equal(events[0].from_corner_id, sam.id);
+    assert.equal(events[0].from_circle_id, sam.id);
   });
 
   test('only the owner can record it, and an unknown source is refused', async () => {
-    const own = await seedCorner(await newAthlete());
+    const own = await seedCircle(await newAthlete());
     const other = await newAthlete();
-    assert.equal((await rpc('record_circle_source', { p_corner_id: own.id, p_source: 'direct' }, { token: other.token })).ok, false);
-    assert.equal((await rpc('record_circle_source', { p_corner_id: own.id, p_source: 'direct' })).ok, false);
+    assert.equal((await rpc('record_circle_source', { p_circle_id: own.id, p_source: 'direct' }, { token: other.token })).ok, false);
+    assert.equal((await rpc('record_circle_source', { p_circle_id: own.id, p_source: 'direct' })).ok, false);
     const a2 = await newAthlete();
-    const c2 = await seedCorner(a2);
-    assert.equal((await rpc('record_circle_source', { p_corner_id: c2.id, p_source: 'billboard' }, { token: a2.token })).ok, false);
+    const c2 = await seedCircle(a2);
+    assert.equal((await rpc('record_circle_source', { p_circle_id: c2.id, p_source: 'billboard' }, { token: a2.token })).ok, false);
   });
 });
 
 describe('013 messages: the athlete thanks or replies, only that sender sees it', () => {
   test('thank and a written reply need the message opened first; the sender sees both', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a);
-    const anna = await sendText(corner, 'Anna');
-    const ben = await sendText(corner, 'Ben');
+    const circle = await seedCircle(a);
+    const anna = await sendText(circle, 'Anna');
+    const ben = await sendText(circle, 'Ben');
     assert.equal((await rpc('thank_note', { p_note_id: anna.id }, { token: a.token })).ok, false, 'not opened yet');
     await rpc('mark_note_heard', { p_note_id: anna.id }, { token: a.token });
     assert.equal((await rpc('thank_note', { p_note_id: anna.id }, { token: a.token })).ok, true);
@@ -917,8 +917,8 @@ describe('013 messages: the athlete thanks or replies, only that sender sees it'
 
   test('nobody else can thank, reply or read replies', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a);
-    const sent = await sendText(corner, 'Anna');
+    const circle = await seedCircle(a);
+    const sent = await sendText(circle, 'Anna');
     await rpc('mark_note_heard', { p_note_id: sent.id }, { token: a.token });
     await rpc('reply_to_note', { p_note_id: sent.id, p_body: 'Thanks' }, { token: a.token });
     const stranger = await newAthlete();
@@ -935,12 +935,12 @@ describe('013 messages: the athlete thanks or replies, only that sender sees it'
 
   test('a voice reply: uploaded by the owner into their circle, at most 20 s, gone with the message', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a);
-    const sent = await sendText(corner, 'Anna');
+    const circle = await seedCircle(a);
+    const sent = await sendText(circle, 'Anna');
     await rpc('mark_note_heard', { p_note_id: sent.id }, { token: a.token });
-    const path = `replies/${corner.id}/${randomUUID()}.wav`;
+    const path = `replies/${circle.id}/${randomUUID()}.wav`;
     const stranger = await newAthlete();
-    assert.equal((await uploadAudio(`replies/${corner.id}/${randomUUID()}.wav`, makeWav(1), { token: stranger.token })).ok, false);
+    assert.equal((await uploadAudio(`replies/${circle.id}/${randomUUID()}.wav`, makeWav(1), { token: stranger.token })).ok, false);
     assert.equal((await uploadAudio(path, makeWav(1), { token: a.token })).ok, true);
     assert.equal((await rpc('reply_to_note', { p_note_id: sent.id, p_audio_path: path, p_duration_ms: 25000 }, { token: a.token })).ok, false);
     assert.equal((await rpc('reply_to_note', { p_note_id: sent.id, p_audio_path: path, p_duration_ms: 1000 }, { token: a.token })).ok, true);
@@ -955,14 +955,14 @@ describe('013 messages: the athlete thanks or replies, only that sender sees it'
 
 describe('013 messages: the "they opened it" email', () => {
   const setMail = (on) => {
-    sql("delete from vault.secrets where name in ('nopa_resend_key', 'nopa_mail_from')");
-    if (on) sql("select vault.create_secret('re_test', 'nopa_resend_key'); select vault.create_secret('Nopa <hello@example.org>', 'nopa_mail_from')");
+    sql("delete from vault.secrets where name in ('korda_resend_key', 'korda_mail_from')");
+    if (on) sql("select vault.create_secret('re_test', 'korda_resend_key'); select vault.create_secret('Nopa <hello@example.org>', 'korda_mail_from')");
   };
   after(() => setMail(false));
 
   test('without a sending address nothing is offered or stored', async () => {
     setMail(false);
-    const sent = await sendText(await seedCorner(await newAthlete()), 'Anna');
+    const sent = await sendText(await seedCircle(await newAthlete()), 'Anna');
     assert.equal((await rpc('opened_email_ready', {})).json, false);
     assert.equal((await rpc('ask_opened_email', { p_delete_token: sent.delete_token, p_email: 'anna@example.org' })).ok, false);
   });
@@ -971,9 +971,9 @@ describe('013 messages: the "they opened it" email', () => {
     setMail(true);
     assert.equal((await rpc('opened_email_ready', {})).json, true);
     const a = await newAthlete();
-    const corner = await seedCorner(a);
-    const sent = await sendText(corner, 'Anna');
-    const other = await sendText(corner, 'Anna', 'Again');
+    const circle = await seedCircle(a);
+    const sent = await sendText(circle, 'Anna');
+    const other = await sendText(circle, 'Anna', 'Again');
     assert.equal((await rpc('ask_opened_email', { p_delete_token: sent.delete_token, p_email: 'not an email' })).ok, false);
     assert.equal((await rpc('ask_opened_email', { p_delete_token: sent.delete_token, p_email: ' Anna@Example.org ' })).json, true);
     assert.equal((await rpc('ask_opened_email', { p_delete_token: other.delete_token, p_email: 'anna@example.org' })).json, true);
@@ -1001,7 +1001,7 @@ describe('013 messages: the "they opened it" email', () => {
 
   test('the address goes with the message', async () => {
     setMail(true);
-    const sent = await sendText(await seedCorner(await newAthlete()), 'Anna');
+    const sent = await sendText(await seedCircle(await newAthlete()), 'Anna');
     await rpc('ask_opened_email', { p_delete_token: sent.delete_token, p_email: 'gone@example.org' });
     await rpc('remove_my_message', { p_delete_token: sent.delete_token });
     assert.equal((await admin('/rest/v1/note_contacts?contact=eq.gone@example.org')).json.length, 0);
@@ -1028,10 +1028,10 @@ describe('013 feedback: anyone writes, nobody reads through the API', () => {
 
 describe('message-safety: simple rules hold a message for the athlete (R4)', () => {
   const as = (a) => ({ token: a.token });
-  const plan = async (corner) => (await rpc('get_plan_by_token', { p_token: corner.share_token })).json;
+  const plan = async (circle) => (await rpc('get_plan_by_token', { p_token: circle.share_token })).json;
 
   test('R4: links, contact details and clear insults are held, with a reason; sports talk passes', async () => {
-    const corner = await seedCorner(await newAthlete());
+    const circle = await seedCircle(await newAthlete());
     const cases = [
       ['Kill it today, smash that long run!', null],
       ['Never give up, you got this', null],
@@ -1046,31 +1046,31 @@ describe('message-safety: simple rules hold a message for the athlete (R4)', () 
       ['espèce de connard', 'words'],
     ];
     for (const [body, reason] of cases) {
-      const sent = await sendText(corner, 'Anna', body);
+      const sent = await sendText(circle, 'Anna', body);
       assert.equal((await getNote(sent.id)).held_reason, reason, body);
     }
   });
 
   test('R4: an abusive sender name holds the message too', async () => {
-    const corner = await seedCorner(await newAthlete());
-    const sent = await sendText(corner, 'Fettsau', 'hi');
+    const circle = await seedCircle(await newAthlete());
+    const sent = await sendText(circle, 'Fettsau', 'hi');
     assert.equal((await getNote(sent.id)).held_reason, 'words');
   });
 
   test('R4: a held message still counts on the link (the sender learns nothing) but makes no nudge', async () => {
     const a = await newAthlete();
-    const corner = await seedCorner(a);
-    const s = await seedSession(corner, 1);
-    await sendText(corner, 'Anna', 'see www.spam.xyz', { sessionId: s.id });
-    assert.equal((await plan(corner))[0].messages, 1);
-    const due = sql(`select count(*) from public.nudges_due(now() + interval '1 day') where goal = '${corner.name}'`);
+    const circle = await seedCircle(a);
+    const s = await seedSession(circle, 1);
+    await sendText(circle, 'Anna', 'see www.spam.xyz', { sessionId: s.id });
+    assert.equal((await plan(circle))[0].messages, 1);
+    const due = sql(`select count(*) from public.nudges_due(now() + interval '1 day') where goal = '${circle.name}'`);
     assert.equal(due, '0');
   });
 
   test('R4: only the owner can let a held message through; nobody can read the word list', async () => {
     const [a, b] = [await newAthlete(), await newAthlete()];
-    const corner = await seedCorner(a);
-    const sent = await sendText(corner, 'Anna', 'see www.spam.xyz');
+    const circle = await seedCircle(a);
+    const sent = await sendText(circle, 'Anna', 'see www.spam.xyz');
     assert.equal((await rpc('release_note', { p_note_id: sent.id }, as(b))).ok, false);
     assert.equal((await rpc('release_note', { p_note_id: sent.id })).ok, false);
     assert.equal((await rpc('release_note', { p_note_id: sent.id }, as(a))).ok, true);

@@ -34,14 +34,14 @@ export async function newAthlete() {
   return { id: r.json.user.id, token: r.json.access_token };
 }
 
-/** Insert a corner straight into the database for an athlete. */
-export async function seedCorner(athlete, { name = 'My first 10K', finish_date = '2027-06-13', athlete_name = 'Sam' } = {}) {
-  const r = await admin('/rest/v1/corners', {
+/** Insert a circle straight into the database for an athlete. */
+export async function seedCircle(athlete, { name = 'My first 10K', finish_date = '2027-06-13', athlete_name = 'Sam' } = {}) {
+  const r = await admin('/rest/v1/circles', {
     method: 'POST',
     body: { owner_id: athlete.id, name, finish_date, athlete_name },
     headers: { prefer: 'return=representation' },
   });
-  if (!r.ok) throw new Error(`seedCorner failed: ${JSON.stringify(r.json)}`);
+  if (!r.ok) throw new Error(`seedCircle failed: ${JSON.stringify(r.json)}`);
   return r.json[0];
 }
 
@@ -57,11 +57,11 @@ export function makeWav(seconds = 1, hz = 440) {
   return new Uint8Array(buf);
 }
 
-/** Where a sender holding this corner's link may upload. */
+/** Where a sender holding this circle's link may upload. */
 /** A sender browser's random key, as the sender page makes one. */
 export const newSenderKey = () => randomUUID().replaceAll('-', '');
 
-export const newAudioPath = (corner) => `inbox/${corner.share_token}/${randomUUID()}.wav`;
+export const newAudioPath = (circle) => `inbox/${circle.share_token}/${randomUUID()}.wav`;
 
 export function uploadAudio(path, bytes, opts = {}) {
   return api(`/storage/v1/object/notes/${path}`, {
@@ -70,12 +70,12 @@ export function uploadAudio(path, bytes, opts = {}) {
 }
 
 /** Do what the supporter page does for a voice message: upload, then submit. Returns { id, delete_token }. */
-export async function sendVoice(corner, senderName = 'Anna', { seconds = 1, createdAt, sessionId = null, senderKey = newSenderKey() } = {}) {
-  const path = newAudioPath(corner);
+export async function sendVoice(circle, senderName = 'Anna', { seconds = 1, createdAt, sessionId = null, senderKey = newSenderKey() } = {}) {
+  const path = newAudioPath(circle);
   const up = await uploadAudio(path, makeWav(seconds));
   if (!up.ok) throw new Error(`upload failed: ${JSON.stringify(up.json)}`);
   const r = await rpc('submit_message', {
-    p_token: corner.share_token, p_sender_name: senderName, p_sender_key: senderKey, p_audio_path: path, p_duration_ms: Math.round(seconds * 1000), p_session_id: sessionId,
+    p_token: circle.share_token, p_sender_name: senderName, p_sender_key: senderKey, p_audio_path: path, p_duration_ms: Math.round(seconds * 1000), p_session_id: sessionId,
   });
   if (!r.ok) throw new Error(`submit_message failed: ${JSON.stringify(r.json)}`);
   if (createdAt) await admin(`/rest/v1/notes?id=eq.${r.json[0].id}`, { method: 'PATCH', body: { created_at: createdAt } });
@@ -83,16 +83,16 @@ export async function sendVoice(corner, senderName = 'Anna', { seconds = 1, crea
 }
 
 /** A written message. Returns { id, delete_token }. */
-export async function sendText(corner, senderName = 'Anna', body = 'Go well today!', { createdAt, sessionId = null, senderKey = newSenderKey() } = {}) {
-  const r = await rpc('submit_message', { p_token: corner.share_token, p_sender_name: senderName, p_sender_key: senderKey, p_body: body, p_session_id: sessionId });
+export async function sendText(circle, senderName = 'Anna', body = 'Go well today!', { createdAt, sessionId = null, senderKey = newSenderKey() } = {}) {
+  const r = await rpc('submit_message', { p_token: circle.share_token, p_sender_name: senderName, p_sender_key: senderKey, p_body: body, p_session_id: sessionId });
   if (!r.ok) throw new Error(`submit_message failed: ${JSON.stringify(r.json)}`);
   if (createdAt) await admin(`/rest/v1/notes?id=eq.${r.json[0].id}`, { method: 'PATCH', body: { created_at: createdAt } });
   return r.json[0];
 }
 
 /** A voice message; returns its id (most tests only need that). */
-export async function sendNote(corner, senderName = 'Anna', opts = {}) {
-  return (await sendVoice(corner, senderName, opts)).id;
+export async function sendNote(circle, senderName = 'Anna', opts = {}) {
+  return (await sendVoice(circle, senderName, opts)).id;
 }
 
 /** Mark a note opened at a given time, straight in the database (for streak set-up). */
@@ -112,9 +112,9 @@ export function day(offset = 0) {
 }
 
 /** Put a session straight into the plan. */
-export async function seedSession(corner, offset, kind = 'easy', minutes = 30) {
+export async function seedSession(circle, offset, kind = 'easy', minutes = 30) {
   const r = await admin('/rest/v1/sessions', {
-    method: 'POST', body: { corner_id: corner.id, day: day(offset), kind, minutes }, headers: { prefer: 'return=representation' },
+    method: 'POST', body: { circle_id: circle.id, day: day(offset), kind, minutes }, headers: { prefer: 'return=representation' },
   });
   if (!r.ok) throw new Error(`seedSession failed: ${JSON.stringify(r.json)}`);
   return r.json[0];

@@ -58,7 +58,7 @@ cd athlete && npx expo start --web     # athlete app in a browser tab   (leave r
 GitHub Pages serves `main`: the athlete app's web build at https://ericmschaap.github.io/nopa/app/
 and the supporter page at https://ericmschaap.github.io/nopa/supporter/, both on the hosted
 Supabase project. After changing `athlete/`, run `npm run athlete:publish-web` and commit `app/`.
-Phase 1 needs nothing more than this web build. The morning message needs the `nopa-cron`
+Phase 1 needs nothing more than this web build. The morning message needs the `korda-cron`
 edge function and its secrets (see `.env.example`).
 
 ## Run it on a real phone
@@ -95,7 +95,7 @@ that checks it in the archived change's `tasks.md`.
 - **Opening.** Under Today the athlete sees everything left for today or earlier, and the "any
   time" ones, as cards. Messages for a later day stay closed until that morning. Reading or
   starting to play marks a message opened (saved on the phone first, sent when there is signal).
-- **Morning message.** Web push, no account: a job every 15 minutes (`nopa-cron`) sends one line
+- **Morning message.** Web push, no account: a job every 15 minutes (`korda-cron`) sends one line
   between 7 and 12 local time on a training day with messages waiting.
 - **Deleting.** A sender removes their message with a token only their browser holds; the athlete
   removes any message or the whole goal. Audio is purged from storage within 15 minutes.

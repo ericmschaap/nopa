@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Platform, Text, View } from 'react-native';
-import { createCorner } from '../lib/api';
-import { validateCorner, type Corner } from '../lib/corner';
+import { createCircle } from '../lib/api';
+import { validateCircle, type Circle } from '../lib/circle';
 import { Body, Button, Field, Oops, Title } from '../ui/kit';
 import { fonts, useTheme } from '../ui/theme';
 import { radius } from '../ui/tokens';
 
-export function CreateCornerScreen(props: { first: boolean; onCreated: (c: Corner) => void; onCancel: () => void }) {
+export function CreateCircleScreen(props: { first: boolean; onCreated: (c: Circle) => void; onCancel: () => void }) {
   const t = useTheme();
   const [who, setWho] = useState('');
   const [name, setName] = useState('');
@@ -18,12 +18,12 @@ export function CreateCornerScreen(props: { first: boolean; onCreated: (c: Corne
   const digits = (set: (v: string) => void) => (v: string) => set(v.replace(/[^0-9]/g, ''));
 
   async function submit() {
-    const checked = validateCorner({ who, name, day, month, year });
+    const checked = validateCircle({ who, name, day, month, year });
     if (!checked.ok) { setError(checked.error); return; }
     setError(null);
     setSaving(true);
     try {
-      props.onCreated(await createCorner(checked.who, checked.name, checked.finishDate));
+      props.onCreated(await createCircle(checked.who, checked.name, checked.finishDate));
     } catch {
       setError("That couldn't be saved. Check your connection and try again.");
     } finally {

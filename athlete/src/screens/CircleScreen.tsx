@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Share, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import {
-  deleteCorner, getCornerStreak, hideNote, letBackIn, listNotes, listRemovedSenders, listReplies, listSessions, newShareToken, removeNote,
+  deleteCircle, getCircleStreak, hideNote, letBackIn, listNotes, listRemovedSenders, listReplies, listSessions, newShareToken, removeNote,
   releaseNote, removeSender, removeSession, setSession, type NoteRow, type RemovedSender, type ReplyRow,
 } from '../lib/api';
 import { config } from '../lib/config';
-import { daysUntil, formatDate, ownLink, shareLink, type Corner } from '../lib/corner';
+import { daysUntil, formatDate, ownLink, shareLink, type Circle } from '../lib/circle';
 import { circleLine, circlePeople } from '../lib/avatar';
 import { heardOutbox } from '../lib/heard';
 import {
@@ -39,20 +39,20 @@ function feedbackUrl(): string {
   try { return new URL('../feedback/?from=athlete', config.supporterUrl.replace(/\/?$/, '/')).toString(); } catch { return ''; }
 }
 
-export function CornerScreen(props: {
-  corner: Corner;
+export function CircleScreen(props: {
+  circle: Circle;
   /** Show a way back to the list (there is more than one goal). */
   onBack: (() => void) | null;
   onWeek: () => void;
   onImport: () => void;
-  onChanged: (corner: Corner) => void;
+  onChanged: (circle: Circle) => void;
   onDeleted: () => void;
 }) {
   const t = useTheme();
-  const { corner } = props;
+  const { circle } = props;
   const today = isoDay();
-  const link = shareLink(config.supporterUrl, corner.share_token);
-  const days = daysUntil(corner.finish_date);
+  const link = shareLink(config.supporterUrl, circle.share_token);
+  const days = daysUntil(circle.finish_date);
 
   const [sessions, setSessions] = useState<PlanSession[] | null>(null);
   const [allNotes, setNotes] = useState<NoteRow[]>([]);
@@ -78,7 +78,7 @@ export function CornerScreen(props: {
       await heardOutbox.flush();
       const pending = await heardOutbox.pendingIds();
       const [plan, list, shared, out] = await Promise.all([
-        listSessions(corner.id), listNotes(corner.id), getCornerStreak(corner.id), listRemovedSenders(corner.id),
+        listSessions(circle.id), listNotes(circle.id), getCircleStreak(circle.id), listRemovedSenders(circle.id),
       ]);
       // Opened on this phone but not yet on the server: already treated as opened.
       setNotes(list.map((n) => (n.heard_at === null && pending.includes(n.id) ? { ...n, heard_at: new Date().toISOString() } : n)));
@@ -90,14 +90,14 @@ export function CornerScreen(props: {
     } catch {
       setLoadError(true);
     }
-  }, [corner.id]);
+  }, [circle.id]);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => { nudgeState().then(setNudge).catch(() => setNudge('unsupported')); }, []);
 
   if (loadError) {
     return (
       <View style={{ gap: 20 }}>
-        <Title>{corner.name}</Title>
+        <Title>{circle.name}</Title>
         <Body soft>We couldn't open your calendar just now.</Body>
         <Button label="Try again" onPress={refresh} />
       </View>
@@ -145,7 +145,7 @@ export function CornerScreen(props: {
     try { await work(); } catch { setError(message); } finally { setBusy(false); }
   }
   const saveError = "That couldn't be saved. Check your connection and try again.";
-  const add = (kind: Kind) => act(async () => { await setSession(corner.id, selected, kind, USUAL_MINUTES[kind]); await refresh(); }, saveError);
+  const add = (kind: Kind) => act(async () => { await setSession(circle.id, selected, kind, USUAL_MINUTES[kind]); await refresh(); }, saveError);
   const takeOff = () => act(async () => { await removeSession(session!.id); await refresh(); }, saveError);
 
   async function copy(what: string, value: string) {
@@ -155,7 +155,7 @@ export function CornerScreen(props: {
   }
   async function share() {
     if (Platform.OS === 'web') return copy('share', link);
-    await Share.share({ message: `I'm working towards ${corner.name}. Pick one of my training days and leave me a few words or a voice message. I'll open it that morning: ${link}` });
+    await Share.share({ message: `I'm working towards ${circle.name}. Pick one of my training days and leave me a few words or a voice message. I'll open it that morning: ${link}` });
   }
   const toggleNudge = () => act(async () => setNudge(await (nudge === 'on' ? turnNudgeOff() : turnNudgeOn())), "The morning message couldn't be set up. Try again.");
 
@@ -170,8 +170,8 @@ export function CornerScreen(props: {
     <View style={{ gap: 28 }}>
       {props.onBack ? <Button label="all your goals" kind="text" onPress={props.onBack} style={{ alignSelf: 'flex-start', marginBottom: -16 }} /> : null}
       <View style={{ gap: 6 }}>
-        <Title>{corner.name}</Title>
-        <Body soft>{formatDate(corner.finish_date)}{days > 0 ? ` · ${days} ${days === 1 ? 'day' : 'days'} to go` : days === 0 ? ' · today' : ''}</Body>
+        <Title>{circle.name}</Title>
+        <Body soft>{formatDate(circle.finish_date)}{days > 0 ? ` · ${days} ${days === 1 ? 'day' : 'days'} to go` : days === 0 ? ' · today' : ''}</Body>
       </View>
 
       <View testID="today" style={{ gap: 12 }}>
@@ -181,13 +181,13 @@ export function CornerScreen(props: {
           onShow={(n) => act(async () => { await releaseNote(n.id); setNotes((all) => all.map((x) => (x.id === n.id ? { ...x, held_reason: null } : x))); }, saveError)}
           onRemove={(n) => act(() => remove(n), saveError)}
           onRemoveSender={(n) => act(() => removeWhoSent(n), saveError)} />
-        <Messages notes={[...waitingNow, ...openedToday]} cornerId={corner.id} replies={replies} onReplied={refresh} onOpened={opened} onRemove={remove}
+        <Messages notes={[...waitingNow, ...openedToday]} circleId={circle.id} replies={replies} onReplied={refresh} onOpened={opened} onRemove={remove}
           onHide={hide} onRemoveSender={removeWhoSent} />
       </View>
 
       <Together streak={streak} />
 
-      <Calendar today={today} selected={selected} days={calendar} lastDay={corner.finish_date} onPick={(day) => { setError(null); setSelected(day); }} />
+      <Calendar today={today} selected={selected} days={calendar} lastDay={circle.finish_date} onPick={(day) => { setError(null); setSelected(day); }} />
 
       {selected !== today ? (
         <>
@@ -204,7 +204,7 @@ export function CornerScreen(props: {
             ) : null}
             {selected < today ? (
               openedOn(notes, selected).length > 0
-                ? <Messages notes={openedOn(notes, selected)} cornerId={corner.id} replies={replies} onReplied={refresh} onOpened={opened} onRemove={remove}
+                ? <Messages notes={openedOn(notes, selected)} circleId={circle.id} replies={replies} onReplied={refresh} onOpened={opened} onRemove={remove}
                     onHide={hide} onRemoveSender={removeWhoSent} />
                 : <Body soft>A day gone by.</Body>
             ) : null}
@@ -226,8 +226,8 @@ export function CornerScreen(props: {
       <Rule />
       <View style={{ gap: 10 }}>
         <Moment>Your circle</Moment>
-        <CircleRow people={circlePeople(corner.athlete_name, notes)} />
-        <Text testID="circle-names" style={{ fontFamily: fonts.medium, fontSize: 15, color: t.ink }}>{circleLine(circlePeople(corner.athlete_name, notes))}</Text>
+        <CircleRow people={circlePeople(circle.athlete_name, notes)} />
+        <Text testID="circle-names" style={{ fontFamily: fonts.medium, fontSize: 15, color: t.ink }}>{circleLine(circlePeople(circle.athlete_name, notes))}</Text>
         <Body soft>Send this link to the people close to you, in your group chat or one by one. They pick a training day and leave a few words or a voice message. No app, no account.</Body>
         <Button label={copied === 'share' ? 'Link copied' : 'Send your link'} kind="main" onPress={share} />
         <Text testID="share-link" selectable style={{ fontFamily: fonts.text, fontSize: 14, color: t.muted, textAlign: 'center' }}>{link}</Text>
@@ -235,9 +235,9 @@ export function CornerScreen(props: {
           <View style={{ gap: 6 }}>
             <Body soft>The old link stops working at once. Only people you send the new one to can leave messages.</Body>
             <Button label="Make a new link" disabled={busy} onPress={() => act(async () => {
-              const token = await newShareToken(corner.id);
+              const token = await newShareToken(circle.id);
               setAsk(null);
-              props.onChanged({ ...corner, share_token: token });
+              props.onChanged({ ...circle, share_token: token });
             }, saveError)} />
             <Button label="never mind" kind="text" onPress={() => setAsk(null)} />
           </View>
@@ -282,11 +282,11 @@ export function CornerScreen(props: {
         <Moment>Keep this goal</Moment>
         <Body soft>Nopa has no sign-up yet, so your goal lives in this browser. Your own link is the key to it: it opens the goal on a laptop or a new phone, or if this browser ever forgets it. Keep it somewhere safe and don't share it.</Body>
         <Panel testID="keep-panel">
-          <Row first label="Copy your own link" done={copied === 'own' ? 'Copied' : undefined} onPress={() => copy('own', ownLink(appUrl(), corner.owner_token))} />
+          <Row first label="Copy your own link" done={copied === 'own' ? 'Copied' : undefined} onPress={() => copy('own', ownLink(appUrl(), circle.owner_token))} />
           {ask === 'delete' ? (
             <View style={{ gap: 8, paddingVertical: 14, borderTopWidth: 2, borderTopColor: t.line }}>
-              <Body soft>This deletes {corner.name}, its calendar and every message in it, for good. Your links stop working.</Body>
-              <Button label="Delete this goal" danger kind="main" disabled={busy} onPress={() => act(async () => { await deleteCorner(corner.id); props.onDeleted(); }, saveError)} />
+              <Body soft>This deletes {circle.name}, its calendar and every message in it, for good. Your links stop working.</Body>
+              <Button label="Delete this goal" danger kind="main" disabled={busy} onPress={() => act(async () => { await deleteCircle(circle.id); props.onDeleted(); }, saveError)} />
               <Button label="keep it" kind="text" onPress={() => setAsk(null)} />
             </View>
           ) : <Row label="Delete this goal" sub="It and every message, for good" danger onPress={() => setAsk('delete')} />}

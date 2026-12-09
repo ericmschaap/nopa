@@ -17,7 +17,7 @@
   var token = params.get('c');
   var stopToken = params.get('stop');   // "stop these" link from an opened email
 
-  var corner = null;            // { name, athlete_name, finish_date, streak_weeks, this_week_kept }
+  var circle = null;            // { name, athlete_name, finish_date, streak_weeks, this_week_kept }
   var plan = [];                // [{ id, day, kind, minutes, messages }]
   var picked = null;            // a day (YYYY-MM-DD) tapped on the calendar
   var target = null;            // the session the message is for; null is "any time"
@@ -107,7 +107,7 @@
     try { return JSON.parse(localStorage.getItem('nopa.mine') || '[]').indexOf(token) >= 0; } catch (e) { return false; }
   }
   function replyAudio(t) {
-    return fetch(CONFIG.supabaseUrl + '/functions/v1/nopa-reply', {
+    return fetch(CONFIG.supabaseUrl + '/functions/v1/korda-reply', {
       method: 'POST', headers: headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ token: t }),
     }).then(function (res) { if (!res.ok) throw new Error('reply'); return res.json(); })
       .then(function (b) { if (!b || !b.url) throw new Error('reply'); return b.url; });
@@ -129,7 +129,7 @@
   function howLong(min) { if (min < 60) return min + ' minutes'; var h = Math.floor(min / 60), m = min % 60; return (h === 1 ? '1 hour' : h + ' hours') + (m ? ' ' + m : ''); }
   function phrase(s) { var l = dayLabel(s.day); return (l === 'Today' || l === 'Tomorrow' ? l.toLowerCase() : l) + "'s " + TITLES[s.kind].replace(/^an? /, ''); }
   function mmss(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + pad(s % 60); }
-  function who() { return corner.athlete_name || 'them'; }
+  function who() { return circle.athlete_name || 'them'; }
   function sessionOn(day) { for (var i = 0; i < plan.length; i++) if (plan[i].day === day) return plan[i]; return null; }
   function show(view) {
     ['loading', 'notfound', 'offline', 'pick', 'note', 'sent'].forEach(function (v) { $('v-' + v).hidden = v !== view; });
@@ -138,7 +138,7 @@
 
   // ---------- weeks side by side ----------
   function drawTogether() {
-    var box = $('p-together'), weeks = corner.streak_weeks || 0, kept = !!corner.this_week_kept, name = who();
+    var box = $('p-together'), weeks = circle.streak_weeks || 0, kept = !!circle.this_week_kept, name = who();
     box.textContent = '';
     var row = el('div', 'weeks'); row.setAttribute('aria-hidden', 'true');
     for (var i = 0; i < Math.min(weeks, 12) - (kept ? 1 : 0); i++) row.appendChild(el('i', 'on'));
@@ -189,10 +189,10 @@
     })(addDays(start, i));
   }
   function drawPick() {
-    $('p-who').textContent = (corner.athlete_name || 'Someone close to you') + ' is working towards';
-    $('p-name').textContent = corner.name;
-    $('p-date').textContent = fmtDate(corner.finish_date);
-    document.title = corner.name + ' – Nopa';
+    $('p-who').textContent = (circle.athlete_name || 'Someone close to you') + ' is working towards';
+    $('p-name').textContent = circle.name;
+    $('p-date').textContent = fmtDate(circle.finish_date);
+    document.title = circle.name + ' – Nopa';
     $('p-why').textContent = 'Leave ' + who() + ' a few words or a short voice message for one of the training days. ' +
       who() + ' opens them on the morning of that day.';
     drawTogether();
@@ -257,9 +257,9 @@
     $('p-own').href = startUrl('opened_on_link');
   }
   function load() {
-    return Promise.all([rpc('get_corner_by_token', { p_token: token }), rpc('get_plan_by_token', { p_token: token })]).then(function (r) {
+    return Promise.all([rpc('get_circle_by_token', { p_token: token }), rpc('get_plan_by_token', { p_token: token })]).then(function (r) {
       if (!r[0] || !r[0].length) { var e = new Error('not found'); e.notFound = true; throw e; }
-      corner = r[0][0]; plan = r[1] || [];
+      circle = r[0][0]; plan = r[1] || [];
       return loadStatus();
     });
   }

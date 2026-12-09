@@ -14,7 +14,7 @@ const MAX_REPLY_CHARS = 500;
  * Only the person who sent the message sees it, on their link, and in their email if they asked.
  * Optional, never counted.
  */
-export function ThankReply(props: { cornerId: string; note: NoteRow; reply: ReplyRow | null; onChanged: () => void }) {
+export function ThankReply(props: { circleId: string; note: NoteRow; reply: ReplyRow | null; onChanged: () => void }) {
   const t = useTheme();
   const { note } = props;
   const [thanked, setThanked] = useState(!!note.thanked_at);
@@ -103,7 +103,7 @@ export function ThankReply(props: { cornerId: string; note: NoteRow; reply: Repl
             <>
               <audio ref={audio} controls src={voice.url} style={{ width: '100%' }} />
               <Button label={busy ? 'Sending…' : 'Send voice reply'} kind="main" disabled={busy}
-                onPress={() => send(() => replyWithVoice(props.cornerId, note.id, voice.wav, voice.durationMs),
+                onPress={() => send(() => replyWithVoice(props.circleId, note.id, voice.wav, voice.durationMs),
                   { note_id: note.id, kind: 'voice', body: null, audio_path: '', duration_ms: voice.durationMs })} />
               <Button label="record again" kind="text" onCard onPress={() => { audio.current?.pause(); setVoice(null); }} style={{ minHeight: 32 }} />
             </>

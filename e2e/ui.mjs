@@ -3,7 +3,7 @@ import { expect } from '@playwright/test';
 import { ATHLETE_URL } from './local.mjs';
 import { admin, day, seedSession } from './helpers.mjs';
 
-export async function createCorner(page, { who = 'Sam', name = 'My first 10K', date = ['13', '6', '2027'] } = {}) {
+export async function createCircle(page, { who = 'Sam', name = 'My first 10K', date = ['13', '6', '2027'] } = {}) {
   await page.getByLabel('Your first name').fill(who);
   await page.getByLabel('Your goal').fill(name);
   // The web build uses the browser's date picker.
@@ -13,23 +13,23 @@ export async function createCorner(page, { who = 'Sam', name = 'My first 10K', d
 
 /**
  * A fresh athlete with a goal. `plan` replaces the usual week with exact sessions:
- * [[daysFromToday, kind, minutes], ...]. Returns the share link, the corner row and the sessions.
+ * [[daysFromToday, kind, minutes], ...]. Returns the share link, the circle row and the sessions.
  */
-export async function athleteWithCorner(page, { name = 'My first 10K', who = 'Sam', plan = null } = {}) {
+export async function athleteWithCircle(page, { name = 'My first 10K', who = 'Sam', plan = null } = {}) {
   await page.goto(ATHLETE_URL);
-  await createCorner(page, { name, who });
+  await createCircle(page, { name, who });
   await page.getByRole('button', { name: 'Fill my calendar' }).click();
   await expect(page.getByTestId('together')).toBeVisible();
   const link = await page.getByTestId('share-link').innerText();
   const share_token = new URL(link).searchParams.get('c');
-  const [corner] = (await admin(`/rest/v1/corners?share_token=eq.${share_token}`)).json;
+  const [circle] = (await admin(`/rest/v1/circles?share_token=eq.${share_token}`)).json;
   let sessions = [];
   if (plan) {
-    await admin(`/rest/v1/sessions?corner_id=eq.${corner.id}`, { method: 'DELETE' });
-    for (const [offset, kind, minutes] of plan) sessions.push(await seedSession(corner, offset, kind, minutes));
+    await admin(`/rest/v1/sessions?circle_id=eq.${circle.id}`, { method: 'DELETE' });
+    for (const [offset, kind, minutes] of plan) sessions.push(await seedSession(circle, offset, kind, minutes));
     await refresh(page);
   }
-  return { link, corner, sessions };
+  return { link, circle, sessions };
 }
 
 export const refresh = (page) => page.getByRole('button', { name: 'look for new messages' }).click();

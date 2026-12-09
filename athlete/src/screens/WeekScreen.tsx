@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { setUsualWeek } from '../lib/api';
-import type { Corner } from '../lib/corner';
+import type { Circle } from '../lib/circle';
 import { DEFAULT_WEEK, isoDay, KINDS, KIND_TITLE, LENGTHS, shortLong, USUAL_MINUTES, type UsualWeek } from '../lib/plan';
 import { Body, Button, Oops, Title } from '../ui/kit';
 import { fonts, useTheme } from '../ui/theme';
@@ -9,7 +9,7 @@ import { fonts, useTheme } from '../ui/theme';
 const NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /** Which days you train and what kind of day each is. Tap a day's kind or length to change it. */
-export function WeekScreen(props: { corner: Corner; canCancel: boolean; onDone: () => void; onImport: () => void }) {
+export function WeekScreen(props: { circle: Circle; canCancel: boolean; onDone: () => void; onImport: () => void }) {
   const t = useTheme();
   const [week, setWeek] = useState<UsualWeek>(DEFAULT_WEEK);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +33,7 @@ export function WeekScreen(props: { corner: Corner; canCancel: boolean; onDone: 
     setError(null);
     setSaving(true);
     try {
-      await setUsualWeek(props.corner.id, week, isoDay());
+      await setUsualWeek(props.circle.id, week, isoDay());
       props.onDone();
     } catch {
       setError("That couldn't be saved. Check your connection and try again.");

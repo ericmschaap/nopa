@@ -39,25 +39,25 @@ export type Database = {
                   ]
                 },"blocked_senders": {
                   Row: {
-                    "blocked_at": string,"corner_id": string,"id": string,"sender_key_hash": string,"sender_name": string
+                    "blocked_at": string,"circle_id": string,"id": string,"sender_key_hash": string,"sender_name": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "blocked_at"?: string,"corner_id": string,"id"?: string,"sender_key_hash": string,"sender_name": string
+                    "blocked_at"?: string,"circle_id": string,"id"?: string,"sender_key_hash": string,"sender_name": string
                   }
                   Update: {
-                    "blocked_at"?: string,"corner_id"?: string,"id"?: string,"sender_key_hash"?: string,"sender_name"?: string
+                    "blocked_at"?: string,"circle_id"?: string,"id"?: string,"sender_key_hash"?: string,"sender_name"?: string
                   }
                   Relationships: [
                     {
-      foreignKeyName: "blocked_senders_corner_id_fkey"
-      columns: ["corner_id"]
+      foreignKeyName: "blocked_senders_circle_id_fkey"
+      columns: ["circle_id"]
 isOneToOne: false
-      referencedRelation: "corners"
+      referencedRelation: "circles"
       referencedColumns: ["id"]
     }
                   ]
-                },"corners": {
+                },"circles": {
                   Row: {
                     "athlete_name": string,"created_at": string,"finish_date": string,"id": string,"name": string,"owner_id": string,"owner_token": string,"share_token": string
                   }
@@ -87,27 +87,27 @@ isOneToOne: false
                   ]
                 },"events": {
                   Row: {
-                    "corner_id": string | null,"created_at": string,"from_corner_id": string | null,"id": number,"kind": string,"source": string | null
+                    "circle_id": string | null,"created_at": string,"from_circle_id": string | null,"id": number,"kind": string,"source": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "corner_id"?: string | null,"created_at"?: string,"from_corner_id"?: string | null,"id"?: never,"kind": string,"source"?: string | null
+                    "circle_id"?: string | null,"created_at"?: string,"from_circle_id"?: string | null,"id"?: never,"kind": string,"source"?: string | null
                   }
                   Update: {
-                    "corner_id"?: string | null,"created_at"?: string,"from_corner_id"?: string | null,"id"?: never,"kind"?: string,"source"?: string | null
+                    "circle_id"?: string | null,"created_at"?: string,"from_circle_id"?: string | null,"id"?: never,"kind"?: string,"source"?: string | null
                   }
                   Relationships: [
                     {
-      foreignKeyName: "events_corner_id_fkey"
-      columns: ["corner_id"]
+      foreignKeyName: "events_circle_id_fkey"
+      columns: ["circle_id"]
 isOneToOne: false
-      referencedRelation: "corners"
+      referencedRelation: "circles"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "events_from_corner_id_fkey"
-      columns: ["from_corner_id"]
+      foreignKeyName: "events_from_circle_id_fkey"
+      columns: ["from_circle_id"]
 isOneToOne: false
-      referencedRelation: "corners"
+      referencedRelation: "circles"
       referencedColumns: ["id"]
     }
                   ]
@@ -167,21 +167,21 @@ isOneToOne: true
                   ]
                 },"notes": {
                   Row: {
-                    "audio_path": string | null,"body": string | null,"corner_id": string,"created_at": string,"delete_token_hash": string | null,"duration_ms": number | null,"heard_at": string | null,"held_reason": string | null,"hidden_at": string | null,"id": string,"kind": string,"sender_key_hash": string | null,"sender_name": string,"session_id": string | null,"thanked_at": string | null
+                    "audio_path": string | null,"body": string | null,"circle_id": string,"created_at": string,"delete_token_hash": string | null,"duration_ms": number | null,"heard_at": string | null,"held_reason": string | null,"hidden_at": string | null,"id": string,"kind": string,"sender_key_hash": string | null,"sender_name": string,"session_id": string | null,"thanked_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "audio_path"?: string | null,"body"?: string | null,"corner_id": string,"created_at"?: string,"delete_token_hash"?: string | null,"duration_ms"?: number | null,"heard_at"?: string | null,"held_reason"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind"?: string,"sender_key_hash"?: string | null,"sender_name": string,"session_id"?: string | null,"thanked_at"?: string | null
+                    "audio_path"?: string | null,"body"?: string | null,"circle_id": string,"created_at"?: string,"delete_token_hash"?: string | null,"duration_ms"?: number | null,"heard_at"?: string | null,"held_reason"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind"?: string,"sender_key_hash"?: string | null,"sender_name": string,"session_id"?: string | null,"thanked_at"?: string | null
                   }
                   Update: {
-                    "audio_path"?: string | null,"body"?: string | null,"corner_id"?: string,"created_at"?: string,"delete_token_hash"?: string | null,"duration_ms"?: number | null,"heard_at"?: string | null,"held_reason"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind"?: string,"sender_key_hash"?: string | null,"sender_name"?: string,"session_id"?: string | null,"thanked_at"?: string | null
+                    "audio_path"?: string | null,"body"?: string | null,"circle_id"?: string,"created_at"?: string,"delete_token_hash"?: string | null,"duration_ms"?: number | null,"heard_at"?: string | null,"held_reason"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind"?: string,"sender_key_hash"?: string | null,"sender_name"?: string,"session_id"?: string | null,"thanked_at"?: string | null
                   }
                   Relationships: [
                     {
-      foreignKeyName: "notes_corner_id_fkey"
-      columns: ["corner_id"]
+      foreignKeyName: "notes_circle_id_fkey"
+      columns: ["circle_id"]
 isOneToOne: false
-      referencedRelation: "corners"
+      referencedRelation: "circles"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "notes_session_id_fkey"
@@ -235,21 +235,21 @@ isOneToOne: false
                   ]
                 },"sessions": {
                   Row: {
-                    "corner_id": string,"day": string,"id": string,"kind": string,"minutes": number
+                    "circle_id": string,"day": string,"id": string,"kind": string,"minutes": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "corner_id": string,"day": string,"id"?: string,"kind": string,"minutes": number
+                    "circle_id": string,"day": string,"id"?: string,"kind": string,"minutes": number
                   }
                   Update: {
-                    "corner_id"?: string,"day"?: string,"id"?: string,"kind"?: string,"minutes"?: number
+                    "circle_id"?: string,"day"?: string,"id"?: string,"kind"?: string,"minutes"?: number
                   }
                   Relationships: [
                     {
-      foreignKeyName: "sessions_corner_id_fkey"
-      columns: ["corner_id"]
+      foreignKeyName: "sessions_circle_id_fkey"
+      columns: ["circle_id"]
 isOneToOne: false
-      referencedRelation: "corners"
+      referencedRelation: "circles"
       referencedColumns: ["id"]
     }
                   ]
@@ -281,8 +281,8 @@ isOneToOne: false
 "ask_opened_email":
 { Args: { "p_delete_token": string,"p_email": string }; Returns: boolean
                            },
-"assert_corner_owner":
-{ Args: { "p_corner_id": string }; Returns: undefined
+"assert_circle_owner":
+{ Args: { "p_circle_id": string }; Returns: undefined
                            },
 "assert_opened_own_note":
 { Args: { "p_note_id": string }; Returns: string
@@ -295,27 +295,27 @@ isOneToOne: false
               "path": string
             }[]
                            },
-"call_nopa_cron":
+"call_korda_cron":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "can_upload_audio":
 { Args: { "p_name": string }; Returns: boolean
                            },
-"claim_corner":
-{ Args: { "p_owner_token": string }; Returns: string
-                           },
-"corner_streak":
-{ Args: { "p_corner_id": string,"p_today"?: string }; Returns: {
+"circle_streak":
+{ Args: { "p_circle_id": string,"p_today"?: string }; Returns: {
               "streak_weeks": number,"this_week_kept": boolean
             }[]
                            },
-"delete_corner":
-{ Args: { "p_corner_id": string }; Returns: undefined
+"claim_circle":
+{ Args: { "p_owner_token": string }; Returns: string
+                           },
+"delete_circle":
+{ Args: { "p_circle_id": string }; Returns: undefined
                            },
 "delete_idle_anonymous_users":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
-"get_corner_by_token":
+"get_circle_by_token":
 { Args: { "p_token": string }; Returns: {
               "athlete_name": string,"finish_date": string,"name": string,"streak_weeks": number,"this_week_kept": boolean
             }[]
@@ -329,16 +329,29 @@ isOneToOne: false
 { Args: { "p_hidden"?: boolean,"p_note_id": string }; Returns: undefined
                            },
 "import_plan":
-{ Args: { "p_corner_id": string,"p_from": string,"p_sessions": Json }; Returns: number
+{ Args: { "p_circle_id": string,"p_from": string,"p_sessions": Json }; Returns: number
                            },
 "join_early_access":
 { Args: { "p_email": string,"p_source"?: string }; Returns: undefined
+                           },
+"korda_cron_settings":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "cron_secret": string,"vapid_private": string,"vapid_public": string
+            }[]
+                           },
+"korda_mail_settings":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "mail_from": string,"resend_key": string
+            }[]
+                           },
+"korda_save_vapid":
+{ Args: { "p_private": string,"p_public": string }; Returns: undefined
                            },
 "leave_feedback":
 { Args: { "p_body": string,"p_email"?: string,"p_role": string }; Returns: undefined
                            },
 "log_event":
-{ Args: { "p_corner_id": string,"p_kind": string }; Returns: undefined
+{ Args: { "p_circle_id": string,"p_kind": string }; Returns: undefined
                            },
 "log_link_opened":
 { Args: { "p_token": string }; Returns: undefined
@@ -347,11 +360,11 @@ isOneToOne: false
 { Args: { "p_heard_at"?: string,"p_note_id": string }; Returns: string
                            },
 "message_limit_reached":
-{ Args: { "p_corner_id": string,"p_sender_key_hash": string }; Returns: string
+{ Args: { "p_circle_id": string,"p_sender_key_hash": string }; Returns: string
                            },
-"my_corner_streaks":
+"my_circle_streaks":
 { Args: Record<PropertyKey, never>; Returns: {
-              "corner_id": string,"streak_weeks": number,"this_week_kept": boolean
+              "circle_id": string,"streak_weeks": number,"this_week_kept": boolean
             }[]
                            },
 "my_sent_messages":
@@ -360,20 +373,7 @@ isOneToOne: false
             }[]
                            },
 "new_share_token":
-{ Args: { "p_corner_id": string }; Returns: string
-                           },
-"nopa_cron_settings":
-{ Args: Record<PropertyKey, never>; Returns: {
-              "cron_secret": string,"vapid_private": string,"vapid_public": string
-            }[]
-                           },
-"nopa_mail_settings":
-{ Args: Record<PropertyKey, never>; Returns: {
-              "mail_from": string,"resend_key": string
-            }[]
-                           },
-"nopa_save_vapid":
-{ Args: { "p_private": string,"p_public": string }; Returns: undefined
+{ Args: { "p_circle_id": string }; Returns: string
                            },
 "nudge_sent":
 { Args: { "p_local_day": string,"p_subscription_id": string }; Returns: undefined
@@ -398,7 +398,7 @@ isOneToOne: false
 { Args: { "p_subscription_id": string }; Returns: undefined
                            },
 "record_circle_source":
-{ Args: { "p_corner_id": string,"p_from_token"?: string,"p_source": string }; Returns: undefined
+{ Args: { "p_circle_id": string,"p_from_token"?: string,"p_source": string }; Returns: undefined
                            },
 "release_note":
 { Args: { "p_note_id": string }; Returns: undefined
@@ -431,10 +431,10 @@ isOneToOne: false
 { Args: { "p_text": string }; Returns: string
                            },
 "set_session":
-{ Args: { "p_corner_id": string,"p_day": string,"p_kind": string,"p_minutes": number }; Returns: string
+{ Args: { "p_circle_id": string,"p_day": string,"p_kind": string,"p_minutes": number }; Returns: string
                            },
 "set_usual_week":
-{ Args: { "p_corner_id": string,"p_from": string,"p_week": Json }; Returns: number
+{ Args: { "p_circle_id": string,"p_from": string,"p_week": Json }; Returns: number
                            },
 "stop_opened_emails":
 { Args: { "p_stop_token": string }; Returns: boolean
