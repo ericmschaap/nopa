@@ -59,14 +59,14 @@ isOneToOne: false
                   ]
                 },"circles": {
                   Row: {
-                    "athlete_name": string,"created_at": string,"finish_date": string,"id": string,"name": string,"owner_id": string,"owner_token": string,"share_token": string
+                    "athlete_name": string,"created_at": string,"finish_date": string,"id": string,"name": string,"owner_id": string,"owner_token": string,"session_words": Json | null,"share_token": string,"show_titles": boolean,"sport": string,"circle_words": Json | null
                   }
-                  ComputedFields: never
+                  ComputedFields: "circle_words"
                   Insert: {
-                    "athlete_name"?: string,"created_at"?: string,"finish_date": string,"id"?: string,"name": string,"owner_id"?: string,"owner_token"?: string,"share_token"?: string
+                    "athlete_name"?: string,"created_at"?: string,"finish_date": string,"id"?: string,"name": string,"owner_id"?: string,"owner_token"?: string,"session_words"?: Json | null,"share_token"?: string,"show_titles"?: boolean,"sport"?: string
                   }
                   Update: {
-                    "athlete_name"?: string,"created_at"?: string,"finish_date"?: string,"id"?: string,"name"?: string,"owner_id"?: string,"owner_token"?: string,"share_token"?: string
+                    "athlete_name"?: string,"created_at"?: string,"finish_date"?: string,"id"?: string,"name"?: string,"owner_id"?: string,"owner_token"?: string,"session_words"?: Json | null,"share_token"?: string,"show_titles"?: boolean,"sport"?: string
                   }
                   Relationships: [
                     
@@ -235,14 +235,14 @@ isOneToOne: false
                   ]
                 },"sessions": {
                   Row: {
-                    "circle_id": string,"day": string,"id": string,"kind": string,"minutes": number,"starts_at": string | null,"title": string | null
+                    "circle_id": string,"day": string,"done_at": string | null,"id": string,"kind": string,"minutes": number,"starts_at": string | null,"title": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "circle_id": string,"day": string,"id"?: string,"kind": string,"minutes": number,"starts_at"?: string | null,"title"?: string | null
+                    "circle_id": string,"day": string,"done_at"?: string | null,"id"?: string,"kind": string,"minutes": number,"starts_at"?: string | null,"title"?: string | null
                   }
                   Update: {
-                    "circle_id"?: string,"day"?: string,"id"?: string,"kind"?: string,"minutes"?: number,"starts_at"?: string | null,"title"?: string | null
+                    "circle_id"?: string,"day"?: string,"done_at"?: string | null,"id"?: string,"kind"?: string,"minutes"?: number,"starts_at"?: string | null,"title"?: string | null
                   }
                   Relationships: [
                     {
@@ -301,13 +301,14 @@ isOneToOne: false
 "can_upload_audio":
 { Args: { "p_name": string }; Returns: boolean
                            },
-"circle_streak":
-{ Args: { "p_circle_id": string,"p_today"?: string }; Returns: {
-              "streak_weeks": number,"this_week_kept": boolean
-            }[]
+"circle_words":
+{ Args: { "c": Omit<Database["public"]['Tables']["circles"]['Row'], Database["public"]['Tables']["circles"]['ComputedFields']> }; Returns: Json
                            },
 "claim_circle":
 { Args: { "p_owner_token": string }; Returns: string
+                           },
+"default_session_words":
+{ Args: { "p_sport": string }; Returns: Json
                            },
 "delete_circle":
 { Args: { "p_circle_id": string }; Returns: undefined
@@ -317,12 +318,12 @@ isOneToOne: false
                            },
 "get_circle_by_token":
 { Args: { "p_token": string }; Returns: {
-              "athlete_name": string,"finish_date": string,"name": string,"streak_weeks": number,"this_week_kept": boolean
+              "athlete_name": string,"finish_date": string,"name": string,"sessions_together": number,"words": Json
             }[]
                            },
 "get_plan_by_token":
 { Args: { "p_token": string }; Returns: {
-              "day": string,"id": string,"kind": string,"messages": number,"minutes": number
+              "day": string,"id": string,"kind": string,"messages": number,"minutes": number,"title": string
             }[]
                            },
 "hide_note":
@@ -362,11 +363,6 @@ isOneToOne: false
 "message_limit_reached":
 { Args: { "p_circle_id": string,"p_sender_key_hash": string }; Returns: string
                            },
-"my_circle_streaks":
-{ Args: Record<PropertyKey, never>; Returns: {
-              "circle_id": string,"streak_weeks": number,"this_week_kept": boolean
-            }[]
-                           },
 "my_sent_messages":
 { Args: { "p_delete_tokens": (string)[] }; Returns: {
               "created_at": string,"delete_token": string,"email_asked": boolean,"opened_at": string,"reply_body": string,"reply_duration_ms": number,"reply_kind": string,"thanked_at": string
@@ -400,7 +396,7 @@ isOneToOne: false
                            },
 "pushes_due":
 { Args: { "p_now"?: string }; Returns: {
-              "auth": string,"came_back": string,"circle_id": string,"endpoint": string,"goal": string,"kind": string,"local_day": string,"names": (string)[],"names_only": boolean,"p256dh": string,"subscription_id": string,"teaser": string,"title": string
+              "auth": string,"came_back": string,"circle_id": string,"endpoint": string,"goal": string,"kind": string,"local_day": string,"names": (string)[],"names_only": boolean,"p256dh": string,"subscription_id": string,"teaser": string,"title": string,"word": string
             }[]
                            },
 "record_circle_source":
@@ -439,6 +435,9 @@ isOneToOne: false
 "sender_of":
 { Args: { "n": Omit<Database["public"]['Tables']["notes"]['Row'], Database["public"]['Tables']["notes"]['ComputedFields']> }; Returns: string
                            },
+"set_circle_words":
+{ Args: { "p_circle_id": string,"p_show_titles": boolean,"p_sport": string,"p_words": Json }; Returns: Json
+                           },
 "set_push_prefs":
 { Args: { "p_endpoint": string,"p_hour": number,"p_names_only": boolean }; Returns: undefined
                            },
@@ -464,6 +463,9 @@ isOneToOne: false
                            },
 "unblock_sender":
 { Args: { "p_blocked_id": string }; Returns: undefined
+                           },
+"valid_session_words":
+{ Args: { "p_words": Json }; Returns: boolean
                            },
 "vapid_public_key":
 { Args: Record<PropertyKey, never>; Returns: string

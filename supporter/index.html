@@ -52,6 +52,13 @@
   .together b { font: 800 1.6rem/1.15 var(--font); letter-spacing: -.025em; }
 
   /* the calendar */
+  .coming { display: flex; flex-direction: column; gap: 8px; }
+  .coming .s { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; text-align: left; width: 100%;
+    font: inherit; color: var(--ink); background: var(--soft); border: 0; border-radius: 18px; padding: 12px 16px; cursor: pointer; }
+  .coming .s.today { outline: 2px solid var(--ink); }
+  .coming .s.sel { background: var(--ink); color: var(--ground); }
+  .coming .s .who { color: var(--muted); font-size: .9rem; white-space: nowrap; }
+  .coming .s.sel .who { color: var(--ground); }
   .cal { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; }
   .cal .mo { grid-column: 1 / -1; color: var(--muted); font-size: .95rem; padding-bottom: 10px; }
   .cal .wd { text-align: center; font-size: .78rem; color: var(--muted); padding-bottom: 6px; }
@@ -169,9 +176,8 @@
     </div>
     <div class="group">
       <p id="p-ask"></p>
-      <div class="pager"><button class="txt" id="p-prev">earlier</button><button class="txt" id="p-next">later</button></div>
-      <div class="cal" id="p-cal"></div>
-      <div class="legend"><span><i></i>someone is there</span><span><i class="none"></i>no one yet</span></div>
+      <div class="coming" id="p-cal"></div>
+      <button class="txt" id="p-more" hidden>more sessions</button>
     </div>
     <div class="day" id="p-day" hidden></div>
     <button class="btn" id="p-any">Or any time</button>

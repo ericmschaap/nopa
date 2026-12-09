@@ -2,29 +2,26 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Share, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import {
-  deleteCircle, getCircleStreak, hideNote, letBackIn, listNotes, prepareDay, type PushPrefs, listRemovedSenders, listReplies, listSessions, newShareToken, removeNote,
-  releaseNote, removeSender, removeSession, setSession, type NoteRow, type RemovedSender, type ReplyRow,
+  deleteCircle, hideNote, letBackIn, listNotes, prepareDay, type PushPrefs, listRemovedSenders, listReplies, listSessions, newShareToken, removeNote,
+  releaseNote, removeSender, removeSession, setCircleWords, type NoteRow, type RemovedSender, type ReplyRow,
 } from '../lib/api';
 import { config } from '../lib/config';
 import { daysUntil, formatDate, ownLink, shareLink, type Circle } from '../lib/circle';
 import { circleLine, circlePeople } from '../lib/avatar';
 import { heardOutbox } from '../lib/heard';
 import {
-  cameBack, closedFor, dayLabel, dotsByDay, howLong, isoDay, KINDS, KIND_TITLE, openedOn, openNow, USUAL_MINUTES, waitingLine,
-  type Kind, type PlanSession,
+  cameBack, closedFor, dayLabel, howLong, isoDay, openedOn, openNow, waitingLine, type Kind, type PlanSession,
 } from '../lib/plan';
 import { nudgeState, pushPrefs, savePushPrefs, turnNudgeOff, turnNudgeOn, type NudgeState } from '../lib/push';
-import type { Streak } from '../lib/streak';
-import { Calendar, type CalendarDay } from '../ui/Calendar';
-import { Body, Button, Moment, Oops, Panel, Row, Rule, Title } from '../ui/kit';
+import { trailSteps } from '../lib/trail';
+import { SPORTS, sessionName, withArticle, wordsFor, type Sport } from '../lib/words';
+import { Body, Button, Field, Moment, Oops, Panel, Row, Rule, Title } from '../ui/kit';
 import { CircleRow } from '../ui/Avatar';
 import { Held, KeptOut } from '../ui/KeptOut';
 import { Messages } from '../ui/Messages';
-import { Together } from '../ui/Together';
+import { Trail } from '../ui/Trail';
 import { fonts, useTheme } from '../ui/theme';
 import { radius } from '../ui/tokens';
-
-const FULL_DAY = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
 /** This app's own address, for "your own link". */
 function appUrl(): string {
@@ -62,7 +59,6 @@ export function CircleScreen(props: {
   const notes = allNotes.filter((n) => !n.hidden_at && !n.held_reason);
   const hidden = allNotes.filter((n) => n.hidden_at);
   const held = allNotes.filter((n) => n.held_reason && !n.hidden_at);
-  const [streak, setStreak] = useState<Streak | null>(null);
   const [selected, setSelected] = useState<string>(today);
   const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -71,6 +67,7 @@ export function CircleScreen(props: {
   const [nudge, setNudge] = useState<NudgeState>('unsupported');
   const [ask, setAsk] = useState<'delete' | 'new-link' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [editWords, setEditWords] = useState<{ sport: Sport; light: string; hard: string; big: string; showTitles: boolean } | null>(null);
 
   const refresh = useCallback(async () => {
     setLoadError(false);
@@ -78,13 +75,12 @@ export function CircleScreen(props: {
       await heardOutbox.flush();
       await prepareDay(circle.id, today).catch(() => undefined);   // gives out today's "any training day" messages (#40)
       const pending = await heardOutbox.pendingIds();
-      const [plan, list, shared, out] = await Promise.all([
-        listSessions(circle.id), listNotes(circle.id), getCircleStreak(circle.id), listRemovedSenders(circle.id),
+      const [plan, list, out] = await Promise.all([
+        listSessions(circle.id), listNotes(circle.id), listRemovedSenders(circle.id),
       ]);
       // Opened on this phone but not yet on the server: already treated as opened.
       setNotes(list.map((n) => (n.heard_at === null && pending.includes(n.id) ? { ...n, heard_at: new Date().toISOString() } : n)));
       setSessions(plan);
-      setStreak(shared);
       setRemoved(out);
       const back = await listReplies(list.filter((n) => n.heard_at).map((n) => n.id)).catch(() => []);
       setReplies(Object.fromEntries(back.map((r) => [r.note_id, r])));
@@ -106,22 +102,16 @@ export function CircleScreen(props: {
       </View>
     );
   }
-  if (sessions === null || streak === null) return <ActivityIndicator accessibilityLabel="Loading" color={t.ink} style={{ marginTop: 80 }} />;
+  if (sessions === null) return <ActivityIndicator accessibilityLabel="Loading" color={t.ink} style={{ marginTop: 80 }} />;
 
   const todaySession = sessions.find((s) => s.day === today) ?? null;
   const waitingNow = openNow(sessions, notes, today);
   const openedToday = openedOn(notes, today);
   const backToday = cameBack(notes, today);
   const session = sessions.find((s) => s.day === selected) ?? null;
-  const dots = dotsByDay(sessions, notes, today);
-  const calendar: Record<string, CalendarDay> = {};
-  for (const s of sessions) calendar[s.day] = { planned: true, label: '' };
-  for (const day of Object.keys(dots)) calendar[day] = { planned: calendar[day]?.planned ?? false, label: '' };
-  for (const day of Object.keys(calendar)) {
-    const s = sessions.find((x) => x.day === day), d = dots[day];
-    calendar[day].dots = d;
-    calendar[day].label = `${FULL_DAY(day)}${s ? `, ${KIND_TITLE[s.kind]}` : ''}${d?.waiting ? `, ${d.waiting} waiting` : s && day >= today ? ', no one yet' : ''}`;
-  }
+  const words = wordsFor(circle.sport, circle.session_words);
+  const named = (kind: Kind) => withArticle(sessionName(words, kind));
+  const steps = trailSteps(sessions, today);
 
   function opened(n: NoteRow) {
     const at = new Date();
@@ -149,7 +139,6 @@ export function CircleScreen(props: {
     try { await work(); } catch { setError(message); } finally { setBusy(false); }
   }
   const saveError = "That couldn't be saved. Check your connection and try again.";
-  const add = (kind: Kind) => act(async () => { await setSession(circle.id, selected, kind, USUAL_MINUTES[kind]); await refresh(); }, saveError);
   const takeOff = () => act(async () => { await removeSession(session!.id); await refresh(); }, saveError);
 
   async function copy(what: string, value: string) {
@@ -166,7 +155,7 @@ export function CircleScreen(props: {
   const hourLabel = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
   // ----- today -----
-  const todayTitle = todaySession ? `Today, ${KIND_TITLE[todaySession.kind]}` : 'Today';
+  const todayTitle = todaySession ? `Today, ${named(todaySession.kind)}${todaySession.title && circle.show_titles ? `: ${todaySession.title}` : ''}` : 'Today';
   const todayLine = waitingNow.length > 0
     ? waitingLine(waitingNow.length)
     : openedToday.length > 0 ? 'You have opened everything that came in. Here it is again.'
@@ -192,17 +181,16 @@ export function CircleScreen(props: {
           onHide={hide} onRemoveSender={removeWhoSent} />
       </View>
 
-      <Together streak={streak} />
-
-      <Calendar today={today} selected={selected} days={calendar} lastDay={circle.finish_date} onPick={(day) => { setError(null); setSelected(day); }} />
+      <Trail steps={steps} words={words} today={today} selected={selected} onPick={(day) => { setError(null); setSelected(day); }} />
 
       {selected !== today ? (
         <>
           <Rule />
           <View testID="day-detail" style={{ gap: 12, marginTop: -10 }}>
-            <Moment>{dayLabel(selected, today)}{session ? `, ${KIND_TITLE[session.kind]}` : ''}</Moment>
+            <Moment>{dayLabel(selected, today)}{session ? `, ${named(session.kind)}` : ''}</Moment>
             {session && selected > today ? (
               <>
+                {session.title ? <Body>{session.title}</Body> : null}
                 <Body soft>{howLong(session.minutes)}. {closedFor(sessions, notes, selected) === 0
                   ? 'No one has left a message for this day yet.'
                   : `${waitingLine(closedFor(sessions, notes, selected))} It opens that morning.`}</Body>
@@ -214,14 +202,6 @@ export function CircleScreen(props: {
                 ? <Messages notes={openedOn(notes, selected)} circleId={circle.id} replies={replies} onReplied={refresh} onOpened={opened} onRemove={remove}
                     onHide={hide} onRemoveSender={removeWhoSent} />
                 : <Body soft>A day gone by.</Body>
-            ) : null}
-            {!session && selected > today ? (
-              <>
-                <Body soft>Nothing planned. Add a session?</Body>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  {KINDS.map((k) => <Button key={k} label={KIND_TITLE[k]} disabled={busy} onPress={() => add(k)} style={{ flex: 1, paddingHorizontal: 4, minHeight: 46 }} />)}
-                </View>
-              </>
             ) : null}
             <Button label="back to today" kind="text" onPress={() => setSelected(today)} />
           </View>
@@ -255,6 +235,37 @@ export function CircleScreen(props: {
         onBringBack={(n) => act(() => hide(n, false), saveError)}
         onRemove={(n) => act(() => remove(n), saveError)}
         onLetBackIn={(r) => act(async () => { await letBackIn(r.id); setRemoved((all) => all.filter((x) => x.id !== r.id)); }, saveError)} />
+
+      <Rule />
+      <View testID="session-words" style={{ gap: 10 }}>
+        <Moment>Your sessions</Moment>
+        <Body soft>{`Your circle sees ${named('light')}, ${named('hard')} or ${named('big')}.`}</Body>
+        {editWords ? (
+          <View style={{ gap: 10 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {SPORTS.map((sp) => (
+                <Button key={sp.id} label={sp.label} kind={editWords.sport === sp.id ? 'main' : undefined}
+                  onPress={() => setEditWords({ ...editWords, sport: sp.id, ...wordsFor(sp.id) })} style={{ minHeight: 42, paddingHorizontal: 14 }} />
+              ))}
+            </View>
+            <Field label="A light session" value={editWords.light} maxLength={30} onChangeText={(v) => setEditWords({ ...editWords, light: v })} />
+            <Field label="A hard session" value={editWords.hard} maxLength={30} onChangeText={(v) => setEditWords({ ...editWords, hard: v })} />
+            <Field label="A big session" value={editWords.big} maxLength={30} onChangeText={(v) => setEditWords({ ...editWords, big: v })} />
+            <Button kind="text" label={editWords.showTitles ? 'Your circle sees the titles from your calendar. Hide them?' : 'Calendar titles are hidden from your circle. Show them?'}
+              onPress={() => setEditWords({ ...editWords, showTitles: !editWords.showTitles })} />
+            <Button label="Save" kind="main" disabled={busy} onPress={() => act(async () => {
+              const { sport, light, hard, big, showTitles } = editWords;
+              await setCircleWords(circle.id, sport, { light, hard, big }, showTitles);
+              props.onChanged({ ...circle, sport, session_words: { light, hard, big }, show_titles: showTitles });
+              setEditWords(null);
+            }, saveError)} />
+            <Button label="never mind" kind="text" onPress={() => setEditWords(null)} />
+          </View>
+        ) : (
+          <Button label="change the sport or the words" kind="text"
+            onPress={() => setEditWords({ sport: (circle.sport as Sport) ?? 'other', ...words, showTitles: circle.show_titles })} />
+        )}
+      </View>
 
       <Rule />
       <View style={{ gap: 10 }}>

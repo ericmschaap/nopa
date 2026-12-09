@@ -119,7 +119,7 @@ export function day(offset = 0) {
 }
 
 /** Put a session straight into the plan. */
-export async function seedSession(circle, offset, kind = 'easy', minutes = 30) {
+export async function seedSession(circle, offset, kind = 'light', minutes = 30) {
   const r = await admin('/rest/v1/sessions', {
     method: 'POST', body: { circle_id: circle.id, day: day(offset), kind, minutes }, headers: { prefer: 'return=representation' },
   });

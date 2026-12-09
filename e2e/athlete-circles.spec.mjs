@@ -11,7 +11,7 @@ test('circles R2: a fresh install lands in the app with no login', async ({ page
   await expect(page.getByLabel(/password|email/i)).toHaveCount(0);
 });
 
-test('circles R1 + plan R1 + share-links R1: a goal, a usual week, a calendar and a link', async ({ page, context }) => {
+test('circles R1 + plan R1 + share-links R1: a goal, a usual week, a trail and a link', async ({ page, context }) => {
   await page.goto(ATHLETE_URL);
   await createCircle(page, { who: 'Sam', name: 'My first 10K', date: ['13', '6', '2027'] });
   await expect(page.getByRole('heading', { name: 'Your usual week' })).toBeVisible();
@@ -19,10 +19,10 @@ test('circles R1 + plan R1 + share-links R1: a goal, a usual week, a calendar an
 
   await expect(page.getByRole('heading', { name: 'My first 10K' })).toBeVisible();
   await expect(page.getByText('13 June 2027')).toBeVisible();
-  await expect(page.getByTestId('together-head')).toHaveText('No one yet');
+  await expect(page.getByTestId('together-head')).toHaveText('Your first session together is the next one.');
   // Today comes first; nothing is waiting yet.
   await expect(page.getByTestId('today')).toContainText('Today');
-  await expect(page.getByTestId('waiting')).toContainText(/Nothing yet today|A rest day/);
+  await expect(page.getByTestId('waiting')).toContainText(/Messages people leave for today show up here|A rest day/);
 
   const link = await page.getByTestId('share-link').innerText();
   expect(link).toMatch(new RegExp(`^${SUPPORTER_URL}/\\?c=[0-9a-f]{20}$`));
@@ -30,7 +30,7 @@ test('circles R1 + plan R1 + share-links R1: a goal, a usual week, a calendar an
   const sessions = (await admin(`/rest/v1/sessions?circle_id=eq.${circle.id}&order=day`)).json;
   expect(sessions.length).toBeGreaterThanOrEqual(35);
   expect(sessions.at(-1).day > '2027-06-05' && sessions.at(-1).day <= '2027-06-13').toBe(true); // all the way to the goal
-  expect(new Set(sessions.map((s) => s.kind))).toEqual(new Set(['easy', 'hard', 'long']));
+  expect(new Set(sessions.map((s) => s.kind))).toEqual(new Set(['light', 'hard', 'big']));
 
   // One tap copies the link.
   await page.getByRole('button', { name: 'Send your link' }).click();
@@ -83,21 +83,28 @@ test('circles R3: several goals for one athlete, kept across launches, invisible
   await expect(other.getByText('10K')).toHaveCount(0);
 });
 
-test('plan R2: tap a free day to add a session, and take a day off again', async ({ page }) => {
-  const { circle } = await athleteWithCircle(page);
-  const offset = freeDayOffset();
-  await pickDay(page, offset);
-  await expect(page.getByTestId('day-detail')).toContainText('Nothing planned. Add a session?');
-  await page.getByTestId('day-detail').getByRole('button', { name: 'a hard one' }).click();
+test('#43: the trail has a step per session; tap one to see it, and take it off', async ({ page }) => {
+  const { circle, sessions } = await athleteWithCircle(page, { plan: [[2, 'hard', 45], [4, 'big', 90]] });
+  await expect(page.getByTestId('trail-line')).toHaveText('2 steps on the trail');
+  await pickDay(page, 2);
   await expect(page.getByTestId('day-detail')).toContainText('a hard one');
   await expect(page.getByTestId('day-detail')).toContainText('45 minutes. No one has left a message for this day yet.');
-  let rows = (await admin(`/rest/v1/sessions?circle_id=eq.${circle.id}&day=eq.${day(offset)}`)).json;
-  expect(rows.map((s) => [s.kind, s.minutes])).toEqual([['hard', 45]]);
-
   await page.getByRole('button', { name: 'take this day off' }).click();
-  await expect(page.getByTestId('day-detail')).toContainText('Nothing planned. Add a session?');
-  rows = (await admin(`/rest/v1/sessions?circle_id=eq.${circle.id}&day=eq.${day(offset)}`)).json;
-  expect(rows).toEqual([]);
+  await expect(page.getByTestId(`day-${sessions[0].day}`)).toHaveCount(0);
+  const rows = (await admin(`/rest/v1/sessions?circle_id=eq.${circle.id}`)).json;
+  expect(rows.map((s) => s.day)).toEqual([sessions[1].day]);
+});
+
+test('#43: the sport sets the session words, and the athlete can rename them', async ({ page }) => {
+  const { circle } = await athleteWithCircle(page, { plan: [[0, 'big', 90]] });
+  await expect(page.getByTestId('today')).toContainText('Today, a big one');
+  await page.getByRole('button', { name: 'change the sport or the words' }).click();
+  await page.getByRole('button', { name: 'Running' }).click();
+  await page.getByLabel('A big session').fill('Sunday long run');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByTestId('today')).toContainText('Today, a Sunday long run');
+  const [row] = (await admin(`/rest/v1/circles?id=eq.${circle.id}&select=sport,session_words`)).json;
+  expect(row).toEqual({ sport: 'run', session_words: { big: 'Sunday long run' } });
 });
 
 test('plan R1: the usual week can be changed later', async ({ page }) => {
@@ -106,16 +113,16 @@ test('plan R1: the usual week can be changed later', async ({ page }) => {
   expect(await mondays()).toHaveLength(0);
 
   await page.getByRole('button', { name: 'set your usual week' }).click();
-  await page.getByRole('button', { name: 'Mon: rest' }).click();              // rest -> an easy one
+  await page.getByRole('button', { name: 'Mon: rest' }).click();              // rest -> light
   await page.getByRole('button', { name: 'Mon length: 30 min' }).click();     // 30 -> 45 min
-  await page.getByRole('button', { name: 'Tue: a hard one' }).click();        // hard -> a long one
-  await page.getByRole('button', { name: 'Tue: a long one' }).click();        // long -> rest
+  await page.getByRole('button', { name: 'Tue: hard one' }).click();          // hard -> big
+  await page.getByRole('button', { name: 'Tue: big one' }).click();           // big -> rest
   await page.getByRole('button', { name: 'Fill my calendar' }).click();
-  await expect(page.getByTestId('together')).toBeVisible();
+  await expect(page.getByTestId('trail')).toBeVisible();
 
   const mon = await mondays();
   expect(mon.length).toBeGreaterThanOrEqual(11);
-  expect(mon[0]).toMatchObject({ kind: 'easy', minutes: 45 });
+  expect(mon[0]).toMatchObject({ kind: 'light', minutes: 45 });
   const all = (await admin(`/rest/v1/sessions?circle_id=eq.${circle.id}`)).json;
   expect(all.filter((s) => new Date(s.day + 'T00:00:00Z').getUTCDay() === 2)).toHaveLength(0);
 });
@@ -136,9 +143,9 @@ test('plan R6: bring in a plan from a calendar file, in one tap', async ({ page 
   await (await chooser).setFiles({ name: 'plan.ics', mimeType: 'text/calendar', buffer: Buffer.from(trainingCalendar()) });
   await expect(page.getByTestId('import-done')).toContainText('3 training days are in your calendar.');
   const rows = (await admin(`/rest/v1/sessions?circle_id=eq.${circle.id}&day=gte.${day(0)}&order=day`)).json;
-  expect(rows.map((s) => [s.day, s.kind, s.minutes])).toEqual([[day(2), 'hard', 45], [day(4), 'easy', 40], [day(6), 'long', 105]]);
+  expect(rows.map((s) => [s.day, s.kind, s.minutes])).toEqual([[day(2), 'hard', 45], [day(4), 'light', 40], [day(6), 'big', 105]]);
   await page.getByRole('button', { name: 'See your calendar' }).click();
-  await expect(page.getByTestId('together')).toBeVisible();
+  await expect(page.getByTestId('trail')).toBeVisible();
 });
 
 test('plan R6: bring in a plan from a calendar link, and say so when a link is not a calendar', async ({ page }) => {

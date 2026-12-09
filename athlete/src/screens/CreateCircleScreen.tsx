@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { createCircle } from '../lib/api';
 import { validateCircle, type Circle } from '../lib/circle';
+import { SPORTS, type Sport } from '../lib/words';
 import { Body, Button, Field, Oops, Title } from '../ui/kit';
 import { fonts, useTheme } from '../ui/theme';
 import { radius } from '../ui/tokens';
@@ -13,6 +14,7 @@ export function CreateCircleScreen(props: { first: boolean; onCreated: (c: Circl
   const [day, setDay] = useState('');
   const [month, setMonth] = useState('');
   const [year, setYear] = useState('');
+  const [sport, setSport] = useState<Sport>('other');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const digits = (set: (v: string) => void) => (v: string) => set(v.replace(/[^0-9]/g, ''));
@@ -23,7 +25,7 @@ export function CreateCircleScreen(props: { first: boolean; onCreated: (c: Circl
     setError(null);
     setSaving(true);
     try {
-      props.onCreated(await createCircle(checked.who, checked.name, checked.finishDate));
+      props.onCreated(await createCircle(checked.who, checked.name, checked.finishDate, sport));
     } catch {
       setError("That couldn't be saved. Check your connection and try again.");
     } finally {
@@ -58,6 +60,15 @@ export function CreateCircleScreen(props: { first: boolean; onCreated: (c: Circl
           <Field flex={1.4} label="Year" value={year} onChangeText={digits(setYear)} keyboardType="number-pad" maxLength={4} placeholder="YYYY" />
         </View>
       )}
+      <View testID="sport" style={{ gap: 6 }}>
+        <Text style={{ fontFamily: fonts.text, fontSize: 15, color: t.muted }}>Your sport (it sets the words for your sessions)</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {SPORTS.map((sp) => (
+            <Button key={sp.id} label={sp.label} kind={sport === sp.id ? 'main' : undefined} onPress={() => setSport(sp.id)}
+              style={{ minHeight: 42, paddingHorizontal: 14 }} />
+          ))}
+        </View>
+      </View>
       {error ? <Oops>{error}</Oops> : null}
       <View style={{ gap: 10 }}>
         <Button label={saving ? 'Saving…' : 'Begin'} kind="main" disabled={saving} onPress={submit} />

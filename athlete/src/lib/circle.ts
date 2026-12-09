@@ -9,6 +9,10 @@ export type Circle = {
   share_token: string;
   /** Private: opens this goal on another phone or browser. */
   owner_token: string;
+  /** #43: the sport sets the session words; the athlete's own names override them. */
+  sport: string;
+  session_words: Partial<Record<'light' | 'hard' | 'big', string>> | null;
+  show_titles: boolean;
   created_at: string;
 };
 

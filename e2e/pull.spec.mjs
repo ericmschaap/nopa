@@ -26,7 +26,7 @@ async function friendSends(context, link, text = 'Enjoy the long one!') {
 }
 
 test('the athlete thanks and replies; the sender sees both, then a quiet "start a circle"', async ({ page, context }) => {
-  const { link, circle } = await athleteWithCircle(page, { plan: [[0, 'long', 75]] });
+  const { link, circle } = await athleteWithCircle(page, { plan: [[0, 'big', 75]] });
   const friend = await friendSends(context, link);
   // Right after sending: the soft prompt, carrying where it came from. No email offer yet (no sending address).
   const own = new URL(await friend.locator('#t-own').getAttribute('href'));
@@ -103,7 +103,7 @@ test('"tell me when Sam opens it" appears once Nopa can send email, and stop wor
 });
 
 test('the athlete can reply with their voice (web)', async ({ page, context }) => {
-  const { link } = await athleteWithCircle(page, { plan: [[0, 'easy', 30]] });
+  const { link } = await athleteWithCircle(page, { plan: [[0, 'light', 30]] });
   await friendSends(context, link);
   await refresh(page);
   await page.getByRole('button', { name: 'Read' }).click();

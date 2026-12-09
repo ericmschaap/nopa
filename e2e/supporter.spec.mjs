@@ -12,7 +12,7 @@ const cell = (page, offset) => page.locator(`[data-day="${day(offset)}"]`);
 test.beforeEach(async () => {
   circle = await seedCircle(await newAthlete(), { name: 'My first 10K', finish_date: '2027-06-13', athlete_name: 'Sam' });
   hard = await seedSession(circle, 1, 'hard', 45);
-  long = await seedSession(circle, 3, 'long', 75);
+  long = await seedSession(circle, 3, 'big', 75);
 });
 
 /** Pick tomorrow's hard one and get to the message (writing is the default). */
@@ -38,18 +38,21 @@ test('share-links R3: an unknown or missing token fails gently', async ({ page }
   }
 });
 
-test('plan R4 + R5: the calendar shows where someone is already there and where no one is yet', async ({ page }) => {
+test('plan R4 + R5 (#43): the coming sessions, in the sport\'s words, show where someone is already there', async ({ page }) => {
   await sendNote(circle, 'Anna', { sessionId: long.id });
   await sendNote(circle, 'Mum', { sessionId: long.id });
+  await admin(`/rest/v1/sessions?id=eq.${hard.id}`, { method: 'PATCH', body: { title: '6 x 800 m' } });
   await page.goto(link(circle.share_token));
 
-  await expect(cell(page, 3).locator('.m i:not(.none)')).toHaveCount(2);   // two messages: two dots
-  await expect(cell(page, 1).locator('.m i.none')).toHaveCount(1);          // a session with no one yet
-  await expect(cell(page, 2).locator('.m i')).toHaveCount(0);               // not a training day
-  expect(await cell(page, 2).evaluate((e) => e.tagName)).toBe('DIV');       // and it cannot be picked
+  await expect(cell(page, 3)).toContainText('big one');
+  await expect(cell(page, 3)).toContainText('2 are there');
+  await expect(cell(page, 1)).toContainText('Tomorrow: hard one, 6 x 800 m');
+  await expect(cell(page, 1)).toContainText('open');                       // a session with no one yet
+  await expect(cell(page, 2)).toHaveCount(0);                              // not a training day
+  await expect(page.locator('#together-head')).toHaveText('Be there for the first one');
 
   await cell(page, 1).click();
-  await expect(page.locator('#p-day')).toContainText('Tomorrow, a hard one');
+  await expect(page.locator('#p-day')).toContainText('Tomorrow, a hard one: 6 x 800 m');
   await expect(page.locator('#p-day')).toContainText('45 minutes. No one is there yet.');
   await expect(page.getByRole('button', { name: 'Be the first' })).toBeVisible();
   await cell(page, 3).click();

@@ -1,25 +1,16 @@
 import type { Circle } from './circle';
 import type { Kind, PlanSession, UsualWeek } from './plan';
-import type { Streak } from './streak';
+import type { Sport, Words } from './words';
 import { supabase } from './supabase';
 
-const CIRCLE_COLUMNS = 'id, name, athlete_name, finish_date, share_token, owner_token, created_at';
+const CIRCLE_COLUMNS = 'id, name, athlete_name, finish_date, share_token, owner_token, created_at, sport, session_words, show_titles';
 
 export async function listCircles(): Promise<Circle[]> {
   const { data, error } = await supabase.from('circles').select(CIRCLE_COLUMNS).order('finish_date');
   if (error) throw error;
-  return data;
+  return data as Circle[];
 }
 
-export async function createCircle(who: string, name: string, finishDate: string): Promise<Circle> {
-  const { data, error } = await supabase
-    .from('circles')
-    .insert({ name, finish_date: finishDate, athlete_name: who })
-    .select(CIRCLE_COLUMNS)
-    .single();
-  if (error) throw error;
-  return data;
-}
 
 export type NoteRow = {
   id: string;
@@ -80,17 +71,25 @@ export async function signedAudioUrls(paths: string[]): Promise<string[]> {
   });
 }
 
-/** The shared streak of one of the athlete's circles. */
-export async function getCircleStreak(circleId: string): Promise<Streak> {
-  const { data, error } = await supabase.rpc('my_circle_streaks');
+/** The circle's sport, its own session words (#43) and whether the circle sees imported titles. */
+export async function setCircleWords(circleId: string, sport: Sport, words: Partial<Words>, showTitles: boolean): Promise<void> {
+  const { error } = await supabase.rpc('set_circle_words', { p_circle_id: circleId, p_sport: sport, p_words: words, p_show_titles: showTitles });
   if (error) throw error;
-  const row = (data as { circle_id: string; streak_weeks: number; this_week_kept: boolean }[]).find((r) => r.circle_id === circleId);
-  return { streakWeeks: row?.streak_weeks ?? 0, thisWeekKept: row?.this_week_kept ?? false };
+}
+
+export async function createCircle(who: string, name: string, finishDate: string, sport: Sport = 'other'): Promise<Circle> {
+  const { data, error } = await supabase
+    .from('circles')
+    .insert({ name, finish_date: finishDate, athlete_name: who, sport })
+    .select(CIRCLE_COLUMNS)
+    .single();
+  if (error) throw error;
+  return data as Circle;
 }
 
 /** The circle's training sessions, earliest first. */
 export async function listSessions(circleId: string): Promise<PlanSession[]> {
-  const { data, error } = await supabase.from('sessions').select('id, day, kind, minutes, starts_at, title').eq('circle_id', circleId).order('day');
+  const { data, error } = await supabase.from('sessions').select('id, day, kind, minutes, starts_at, title, done_at').eq('circle_id', circleId).order('day');
   if (error) throw error;
   return data as PlanSession[];
 }

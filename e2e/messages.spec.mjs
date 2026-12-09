@@ -1,5 +1,5 @@
 // Phase 1 (change 012): the athlete opens messages on request, as cards. Written ones open on
-// tap, voice ones play on tap; opening marks them opened for the sender and the streak.
+// tap, voice ones play on tap; opening marks them opened for the sender.
 import { expect, test } from '@playwright/test';
 import { admin, getNote, sendText, sendVoice } from './helpers.mjs';
 import { athleteWithCircle, refresh } from './ui.mjs';
@@ -9,8 +9,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('the full loop: a friend writes for today; the athlete reads it and the friend sees it was opened', async ({ page, context }) => {
-  const { link, circle } = await athleteWithCircle(page, { plan: [[0, 'long', 75], [3, 'easy', 30]] });
-  await expect(page.getByTestId('today')).toContainText('Today, a long one');
+  const { link, circle } = await athleteWithCircle(page, { plan: [[0, 'big', 75], [3, 'light', 30]] });
+  await expect(page.getByTestId('today')).toContainText('Today, a big one');
 
   const friend = await context.newPage();
   await friend.goto(link);
@@ -34,9 +34,6 @@ test('the full loop: a friend writes for today; the athlete reads it and the fri
   await friend.reload();
   await expect(friend.locator('#p-mine')).toContainText('opened');
   await expect(friend.locator('#p-mine')).not.toContainText('not opened');
-  // The streak counts the week: the athlete opened something.
-  await refresh(page);
-  await expect(page.getByTestId('together-head')).toHaveText('One week side by side');
 });
 
 test('a voice message plays on tap and counts as opened; "Play all" plays them in a row', async ({ page }) => {
@@ -57,7 +54,7 @@ test('a voice message plays on tap and counts as opened; "Play all" plays them i
 });
 
 test('messages for a later day stay closed until that day; "any training day" ones wait for a training day (#40)', async ({ page }) => {
-  const { circle, sessions } = await athleteWithCircle(page, { plan: [[2, 'long', 90]] });
+  const { circle, sessions } = await athleteWithCircle(page, { plan: [[2, 'big', 90]] });
   await sendText(circle, 'Anna', 'For Saturday', { sessionId: sessions[0].id });
   await sendText(circle, 'Ben', 'Whenever you like');
   await refresh(page);
@@ -69,7 +66,7 @@ test('messages for a later day stay closed until that day; "any training day" on
 });
 
 test('the athlete removes a message from the circle', async ({ page }) => {
-  const { circle } = await athleteWithCircle(page, { plan: [[0, 'easy', 30]] });
+  const { circle } = await athleteWithCircle(page, { plan: [[0, 'light', 30]] });
   const sent = await sendText(circle, 'Someone', 'Not nice');
   await refresh(page);
   await page.getByRole('button', { name: 'hide or remove' }).click();
@@ -79,7 +76,7 @@ test('the athlete removes a message from the circle', async ({ page }) => {
 });
 
 test('message-safety: the athlete hides a message and brings it back', async ({ page }) => {
-  const { circle } = await athleteWithCircle(page, { plan: [[0, 'easy', 30]] });
+  const { circle } = await athleteWithCircle(page, { plan: [[0, 'light', 30]] });
   const sent = await sendText(circle, 'Someone', 'Odd one');
   await refresh(page);
   await page.getByRole('button', { name: 'hide or remove' }).click();
@@ -95,7 +92,7 @@ test('message-safety: the athlete hides a message and brings it back', async ({ 
 });
 
 test('message-safety: removing a sender takes all they sent and keeps them out; they can be let back in', async ({ page, context }) => {
-  const { circle, link } = await athleteWithCircle(page, { plan: [[0, 'easy', 30]] });
+  const { circle, link } = await athleteWithCircle(page, { plan: [[0, 'light', 30]] });
   const friend = await context.newPage();
   const sendFromPage = async (text) => {
     await friend.goto(link);
@@ -163,7 +160,7 @@ test('"your own link" opens the goal in another browser', async ({ page, browser
 });
 
 test('message-safety R4: a message with a link is held for the athlete to decide, then shown', async ({ page }) => {
-  const { circle } = await athleteWithCircle(page, { plan: [[0, 'easy', 30]] });
+  const { circle } = await athleteWithCircle(page, { plan: [[0, 'light', 30]] });
   const sent = await sendText(circle, 'Spammy', 'Cheap watches at www.example-shop.com');
   await refresh(page);
   await expect(page.getByTestId(/^card-/)).toHaveCount(0);

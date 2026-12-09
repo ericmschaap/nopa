@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { wordsFor } from './words.ts';
 import {
-  addDays, calendarDays, closedFor, dayLabel, cameBack, dotsByDay, howLong, monthsShown, notesForSession, openedOn, openNow, sessionPhrase, togetherLines, weekDots,
+  addDays, calendarDays, closedFor, dayLabel, cameBack, dotsByDay, howLong, monthsShown, notesForSession, openedOn, openNow, sessionPhrase,
   type PlanNote, type PlanSession,
 } from './plan.ts';
 
 const today = '2026-11-26'; // a Thursday
-const s = (id: string, day: string, kind: PlanSession['kind'] = 'easy', minutes = 30): PlanSession => ({ id, day, kind, minutes });
+const s = (id: string, day: string, kind: PlanSession['kind'] = 'light', minutes = 30): PlanSession => ({ id, day, kind, minutes });
 const note = (id: string, session_id: string | null, created_at: string, heard_at: string | null = null, due_on: string | null = null): PlanNote => ({ id, session_id, sender_name: id, created_at, heard_at, due_on });
 
 test('plan R5: the calendar shows five whole weeks from this Monday', () => {
@@ -23,8 +24,8 @@ test('days are named the way people say them', () => {
   assert.equal(dayLabel(addDays(today, 1), today), 'Tomorrow');
   assert.equal(dayLabel(addDays(today, 2), today), 'Saturday');
   assert.equal(dayLabel(addDays(today, 9), today), 'Saturday 5 December');
-  assert.equal(sessionPhrase(s('a', addDays(today, 2), 'hard'), today), "Saturday's hard one");
-  assert.equal(sessionPhrase(s('a', today, 'easy'), today), "today's easy one");
+  assert.equal(sessionPhrase(s('a', addDays(today, 2), 'hard'), today, wordsFor('other')), "Saturday's hard one");
+  assert.equal(sessionPhrase(s('a', today, 'light'), today, wordsFor('run')), "today's easy run");
   assert.equal(howLong(45), '45 minutes');
   assert.equal(howLong(75), '1 hour 15');
   assert.equal(howLong(120), '2 hours');
@@ -83,26 +84,6 @@ test('playback R1 + #40: today opens what was left for today or earlier, and any
   assert.deepEqual(openedOn(notes, today).map((n) => n.id), ['opened']);
   assert.equal(closedFor(sessions, notes, addDays(today, 2)), 1);
   assert.equal(closedFor(sessions, notes, addDays(today, 3)), 0);
-});
-
-test('streak R4: weeks side by side, in words, for the athlete', () => {
-  assert.deepEqual(togetherLines(3, false), { head: '3 weeks side by side', sub: 'Every week for 3 weeks you have opened a message from your circle. This week is still open.' });
-  assert.deepEqual(togetherLines(3, true), { head: '3 weeks side by side', sub: 'Every week for 3 weeks you have opened a message from your circle.' });
-  assert.deepEqual(togetherLines(1, true), { head: 'One week side by side', sub: 'This week you opened a message from your circle.' });
-  assert.deepEqual(togetherLines(0, false), { head: 'No one yet', sub: 'Send your link to the people close to you.' });
-});
-
-test('streak R4: weeks side by side, in words, for a supporter, naming the athlete', () => {
-  assert.equal(togetherLines(2, false, 'Sam').sub, 'Every week for 2 weeks, Sam has opened a message from someone in the circle. This week is still open. Will it be you?');
-  assert.equal(togetherLines(3, true, 'Sam').sub, 'Every week for 3 weeks, Sam has opened a message from someone in the circle.');
-  assert.deepEqual(togetherLines(0, false, 'Sam'), { head: 'Be the first one there', sub: 'One message from you and Sam is not doing this alone.' });
-});
-
-test('streak R4: one dot per week, the last one is this week', () => {
-  assert.deepEqual(weekDots(2, false), [true, true, false]);
-  assert.deepEqual(weekDots(3, true), [true, true, true]);
-  assert.deepEqual(weekDots(0, false), [false]);
-  assert.equal(weekDots(40, true).length, 12);
 });
 
 test('#40: a loved message comes back on a quiet day, shown apart until it is opened again today', () => {

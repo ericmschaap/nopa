@@ -183,18 +183,18 @@ export function minutesInTitle(title: string): number | null {
   return null;
 }
 
-/** Easy, hard or long, from what the title says and how long it is. */
+/** Light, hard or big, from what the title says and how long it is. */
 export function guessKind(title: string, minutes: number | null): Kind {
-  if (LONG.test(title)) return 'long';
+  if (LONG.test(title)) return 'big';
   if (HARD.test(title)) return 'hard';
-  if (minutes !== null && minutes >= 90) return 'long';
-  return 'easy';
+  if (minutes !== null && minutes >= 90) return 'big';
+  return 'light';
 }
 
 export const isRest = (title: string) => REST.test(title);
 export const looksLikeTraining = (title: string) => SPORT.test(title);
 
-const KIND_ORDER: Record<Kind, number> = { easy: 0, hard: 1, long: 2 };
+const KIND_ORDER: Record<Kind, number> = { light: 0, hard: 1, big: 2 };
 const tidy = (n: number) => Math.min(720, Math.max(5, Math.round(n / 5) * 5));
 
 /**

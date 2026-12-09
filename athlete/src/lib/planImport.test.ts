@@ -16,15 +16,15 @@ test('plan R6: titles and lengths become kinds, quietly', () => {
   );
   const plan = planFromEvents(readCalendar(text, '2027-05-01'), '2026-12-01', '2027-05-01');
   assert.deepEqual(plan, [
-    { day: '2026-12-06', kind: 'long', minutes: 110, start: '08:00', title: 'Long run 18 km' },
+    { day: '2026-12-06', kind: 'big', minutes: 110, start: '08:00', title: 'Long run 18 km' },
     { day: '2026-12-08', kind: 'hard', minutes: 45, start: null, title: 'Threshold 5×5 min' },
-    { day: '2026-12-10', kind: 'easy', minutes: 30, start: null, title: 'Easy Run 5km' },
+    { day: '2026-12-10', kind: 'light', minutes: 30, start: null, title: 'Easy Run 5km' },
   ]);
 });
 
 test('plan R6: two events on one day become one session, the longer one', () => {
   const plan = planFromEvents([e('2026-12-12', 'Easy run', 30), e('2026-12-12', 'Strength', 60)], '2026-12-01', '2027-01-01');
-  assert.deepEqual(core(plan), [{ day: '2026-12-12', kind: 'easy', minutes: 60 }]);
+  assert.deepEqual(core(plan), [{ day: '2026-12-12', kind: 'light', minutes: 60 }]);
 });
 
 test('plan R6: nothing before today or after the finish day', () => {
@@ -34,7 +34,7 @@ test('plan R6: nothing before today or after the finish day', () => {
 
 test('plan R6: a mixed personal calendar keeps only what looks like training', () => {
   const events = [e('2026-12-02', 'Dentist'), e('2026-12-03', 'Team meeting'), e('2026-12-04', 'Dinner with Ana'), e('2026-12-05', 'Long ride', 180)];
-  assert.deepEqual(core(planFromEvents(events, '2026-12-01', '2027-01-01')), [{ day: '2026-12-05', kind: 'long', minutes: 180 }]);
+  assert.deepEqual(core(planFromEvents(events, '2026-12-01', '2027-01-01')), [{ day: '2026-12-05', kind: 'big', minutes: 180 }]);
 });
 
 test('plan R6: a calendar of training keeps workouts with plain names too', () => {
@@ -42,14 +42,14 @@ test('plan R6: a calendar of training keeps workouts with plain names too', () =
   assert.equal(planFromEvents(events, '2026-12-01', '2027-01-01').length, 4);
 });
 
-test('the kind is long, hard or easy, in a few languages', () => {
-  assert.equal(guessKind('Sortie longue', null), 'long');
-  assert.equal(guessKind('Lange duurloop', null), 'long');
+test('the kind is big, hard or light, in a few languages', () => {
+  assert.equal(guessKind('Sortie longue', null), 'big');
+  assert.equal(guessKind('Lange duurloop', null), 'big');
   assert.equal(guessKind('8x400m track', null), 'hard');
   assert.equal(guessKind('Hill repeats', null), 'hard');
-  assert.equal(guessKind('Recovery jog', null), 'easy');
-  assert.equal(guessKind('Bike', 120), 'long');
-  assert.equal(guessKind('Run', null), 'easy');
+  assert.equal(guessKind('Recovery jog', null), 'light');
+  assert.equal(guessKind('Bike', 120), 'big');
+  assert.equal(guessKind('Run', null), 'light');
 });
 
 test('lengths come from the event, or from the title', () => {

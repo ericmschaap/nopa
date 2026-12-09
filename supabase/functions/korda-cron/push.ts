@@ -9,7 +9,9 @@ export type PushRow = {
   names_only: boolean;
   circle_id: string;
   goal: string;
-  kind: 'easy' | 'hard' | 'long';
+  kind: 'light' | 'hard' | 'big';
+  /** The session in the circle's own words (#43): "long run", "heavy day". */
+  word: string;
   /** The session's own title from an imported calendar ("6 x 800 m"), if any. */
   title: string | null;
   /** First names of everyone with the athlete today, first to write first. */
@@ -20,7 +22,8 @@ export type PushRow = {
   came_back: string | null;
 };
 
-const SESSION = { easy: 'easy one', hard: 'hard one', long: 'long one' } as const;
+/** Bare adjectives read oddly ("today's easy"), so they get "one", as in the app. */
+const named = (w: string) => (/^(easy|hard|big|light|long)$/i.test(w) ? `${w} one` : w);
 
 /** "Anna", "Anna and Ben", "Anna, Ben and Chris", "Anna, Ben and 2 others". */
 export function whoIsWithYou(names: string[]): string {
@@ -32,7 +35,7 @@ export function whoIsWithYou(names: string[]): string {
 }
 
 function line(r: PushRow): string {
-  const today = r.title ? `today's ${SESSION[r.kind]}, ${r.title}` : `today's ${SESSION[r.kind]}`;
+  const today = r.title ? `today's ${named(r.word)}, ${r.title}` : `today's ${named(r.word)}`;
   if (r.names.length > 0) {
     const verb = r.names.length === 1 ? 'is' : 'are';
     const words = !r.names_only && r.teaser ? ` “${clip(r.teaser)}”` : '';
