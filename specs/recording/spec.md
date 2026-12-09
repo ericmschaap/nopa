@@ -84,7 +84,7 @@ SHALL be the default; recording SHALL be one tap away and equally prominent.
 ### R8 — Limits against a leaked link (added in 012)
 The system SHALL accept uploads only into the folder of a real share link
 (`inbox/<share token>/`), at most 20 an hour per link, and at most 30 messages an hour per
-circle. Uploads never attached to a message SHALL be removed after a day.
+circle (more limits per browser and per day in `message-safety` R3). Uploads never attached to a message SHALL be removed after a day.
 
 - GIVEN a link forwarded far beyond the circle
   WHEN a 31st message arrives within an hour
