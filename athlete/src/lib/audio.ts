@@ -19,7 +19,7 @@ function setMode(interruptionMode: InterruptionMode) {
   return setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode });
 }
 
-export function createSessionAudio(cornerName: string): AudioPort {
+export function createSessionAudio(circleName: string): AudioPort {
   let keepAlive: AudioPlayer | null = null;
   let settleCurrent: ((result: PlayResult) => void) | null = null;
 
@@ -48,7 +48,7 @@ export function createSessionAudio(cornerName: string): AudioPort {
         // Android only keeps background playback going past a few minutes for a foreground
         // media service, which this starts. It shows a quiet media notification.
         try { await requestNotificationPermissionsAsync(); } catch { /* the service runs either way */ }
-        keepAlive.setActiveForLockScreen(true, { title: 'Nopa', artist: 'Your people are with you', albumTitle: cornerName });
+        keepAlive.setActiveForLockScreen(true, { title: 'Korda', artist: 'Your people are with you', albumTitle: circleName });
       }
       keepAlive.play();
     },

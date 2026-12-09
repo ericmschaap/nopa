@@ -1,16 +1,32 @@
 // The plan and its calendar: pure helpers, no React Native imports.
 
-export type Kind = 'easy' | 'hard' | 'long';
-export type PlanSession = { id: string; day: string; kind: Kind; minutes: number };
-export type PlanNote = { id: string; session_id: string | null; sender_name: string; created_at: string; heard_at: string | null };
+import { sessionName, type Words } from './words.ts';
+
+/** Every session is light, hard or big underneath; words.ts names them in the sport's words. */
+export type Kind = 'light' | 'hard' | 'big';
+export type PlanSession = {
+  id: string; day: string; kind: Kind; minutes: number;
+  /** From an imported calendar: local start time ("18:00:00") and the session's own title. */
+  starts_at?: string | null; title?: string | null;
+  /** When the athlete said how it went (#42); lights the step on the trail. */
+  done_at?: string | null;
+  /** The athlete tapped "Not today" (#42). Tells no one. */
+  not_today_at?: string | null;
+};
+export type PlanNote = {
+  id: string; session_id: string | null; sender_name: string; created_at: string; heard_at: string | null;
+  /** "Any training day" messages: the day it was given out (#40); null while it waits its turn. */
+  due_on?: string | null;
+  /** A loved message brought back on a quiet training day (#40). */
+  resurfaced_on?: string | null;
+};
 /** Monday first. null is a rest day. */
 export type UsualWeek = ({ kind: Kind; minutes: number } | null)[];
 
-export const KINDS: Kind[] = ['easy', 'hard', 'long'];
-export const KIND_TITLE: Record<Kind, string> = { easy: 'an easy one', hard: 'a hard one', long: 'a long one' };
-export const USUAL_MINUTES: Record<Kind, number> = { easy: 30, hard: 45, long: 75 };
+export const KINDS: Kind[] = ['light', 'hard', 'big'];
+export const USUAL_MINUTES: Record<Kind, number> = { light: 30, hard: 45, big: 75 };
 export const LENGTHS = [20, 30, 45, 60, 75, 90, 120, 180];
-export const DEFAULT_WEEK: UsualWeek = [null, { kind: 'hard', minutes: 45 }, null, { kind: 'easy', minutes: 30 }, null, null, { kind: 'long', minutes: 75 }];
+export const DEFAULT_WEEK: UsualWeek = [null, { kind: 'hard', minutes: 45 }, null, { kind: 'light', minutes: 30 }, null, null, { kind: 'big', minutes: 75 }];
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -50,9 +66,9 @@ export function dayLabel(iso: string, today: string): string {
   return n >= 2 && n < 7 ? DAYS[d.getDay()] : `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
 /** "Saturday's hard one", "today's easy one". */
-export function sessionPhrase(s: PlanSession, today: string): string {
+export function sessionPhrase(s: PlanSession, today: string, words: Words): string {
   const label = dayLabel(s.day, today);
-  return `${label === 'Today' || label === 'Tomorrow' ? label.toLowerCase() : label}'s ${KIND_TITLE[s.kind].replace(/^an? /, '')}`;
+  return `${label === 'Today' || label === 'Tomorrow' ? label.toLowerCase() : label}'s ${sessionName(words, s.kind)}`;
 }
 export function howLong(minutes: number): string {
   if (minutes < 60) return `${minutes} minutes`;
@@ -94,16 +110,23 @@ function sessionDay(n: PlanNote, sessions: PlanSession[]): string | null {
 
 /**
  * The messages the athlete can open now, oldest first: unopened ones left for today or an
- * earlier day, and the "any time" ones. Messages for a later day stay closed until that day.
+ * earlier day, and the "any training day" ones given out by today (one or two a training day,
+ * see prepare_day in the database). Messages for a later day stay closed until that day.
  */
 export function openNow<N extends PlanNote>(sessions: PlanSession[], notes: N[], today: string): N[] {
   return notes
     .filter((n) => {
       if (n.heard_at) return false;
+      if (!n.session_id) return !!n.due_on && n.due_on <= today;
       const day = sessionDay(n, sessions);
       return day === null || day <= today;
     })
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
+
+/** A message the athlete loved, back on a quiet training day (already opened, so shown apart). */
+export function cameBack<N extends PlanNote>(notes: N[], today: string): N[] {
+  return notes.filter((n) => n.resurfaced_on === today && !(n.heard_at && isoDay(new Date(n.heard_at)) === today));
 }
 
 /** Messages opened on a given (local) day, oldest first: they stay there to read or play again. */
@@ -125,34 +148,11 @@ export function dotsByDay(sessions: PlanSession[], notes: PlanNote[], today: str
   const at = (day: string) => (out[day] ??= { waiting: 0, heard: 0 });
   for (const n of notes) {
     if (n.heard_at) { at(isoDay(new Date(n.heard_at))).heard++; continue; }
+    if (!n.session_id && !n.due_on) continue;   // waiting its turn for a training day
     const day = sessionDay(n, sessions);
     at(day !== null && day > today ? day : today).waiting++;
   }
   return out;
-}
-
-/** One dot per week of the streak, oldest first; the last is this week (filled once kept). */
-export function weekDots(streakWeeks: number, thisWeekKept: boolean): boolean[] {
-  const before = Math.min(streakWeeks, 12) - (thisWeekKept ? 1 : 0);
-  return [...Array.from({ length: Math.max(before, 0) }, () => true), thisWeekKept];
-}
-
-/** The streak in words. `who` is the athlete's first name on the supporter side; omit it for the athlete. */
-export function togetherLines(streakWeeks: number, thisWeekKept: boolean, who?: string): { head: string; sub: string } {
-  if (streakWeeks === 0) {
-    return who
-      ? { head: 'Be the first one there', sub: `One message from you and ${who} is not doing this alone.` }
-      : { head: 'No one yet', sub: 'Send your link to the people close to you.' };
-  }
-  const head = streakWeeks === 1 ? 'One week side by side' : `${streakWeeks} weeks side by side`;
-  if (!who) {
-    const every = streakWeeks === 1 ? 'This week you opened' : `Every week for ${streakWeeks} weeks you have opened`;
-    return { head, sub: `${every} a message from your circle.${thisWeekKept ? '' : ' This week is still open.'}` };
-  }
-  const count = streakWeeks === 1
-    ? `This week ${who} opened a message from someone in the circle.`
-    : `Every week for ${streakWeeks} weeks, ${who} has opened a message from someone in the circle.`;
-  return { head, sub: thisWeekKept ? count : `${count} This week is still open. Will it be you?` };
 }
 
 export function waitingLine(n: number): string {

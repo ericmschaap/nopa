@@ -63,8 +63,9 @@ Small fixes and chores skip straight to an issue and a PR. Labels: `spec`, `feat
 
 ## Technical conventions in the current code
 
-- **Naming.** Product and specs say "circle". The code and database still say `corner`
-  (`corners`, `corner_id`, `corner_streak`, `CornerScreen`) until the rename lands. Do not
+- **Naming.** Product, specs, code and database all say "circle" (`circles`, `circle_id`,
+  `CircleScreen`) and the working name is Korda (`korda-cron`, `korda_*` Vault secrets) since
+  the rename of 9 Dec 2026 (#9). Never write `corner` again. Do not
   rename live database objects without Eric's OK.
 - **Athlete identity:** Supabase anonymous sign-in, created silently on first launch.
 - **Sender identity:** none. Senders use the public anon key and may only call the SQL

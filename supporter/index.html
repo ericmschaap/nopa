@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Nopa</title>
-<meta name="description" content="Be there for someone on their training days: leave a few words or a short voice message, and they open it that morning.">
+<title>Korda</title>
+<meta name="description" content="Be there for someone on their training days: leave a few words, and they read them that morning.">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Nopa">
+<meta property="og:site_name" content="Korda">
 <meta property="og:title" content="Be there on their training days">
-<meta property="og:description" content="Leave a few words or a short voice message for someone working towards a goal. They open it on the morning of a training day.">
+<meta property="og:description" content="Leave a few words for someone working towards a goal. They read them on the morning of a training day.">
 <meta name="twitter:card" content="summary">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,800&display=swap">
@@ -52,6 +52,13 @@
   .together b { font: 800 1.6rem/1.15 var(--font); letter-spacing: -.025em; }
 
   /* the calendar */
+  .coming { display: flex; flex-direction: column; gap: 8px; }
+  .coming .s { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; text-align: left; width: 100%;
+    font: inherit; color: var(--ink); background: var(--soft); border: 0; border-radius: 18px; padding: 12px 16px; cursor: pointer; }
+  .coming .s.today { outline: 2px solid var(--ink); }
+  .coming .s.sel { background: var(--ink); color: var(--ground); }
+  .coming .s .who { color: var(--muted); font-size: .9rem; white-space: nowrap; }
+  .coming .s.sel .who { color: var(--ground); }
   .cal { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; }
   .cal .mo { grid-column: 1 / -1; color: var(--muted); font-size: .95rem; padding-bottom: 10px; }
   .cal .wd { text-align: center; font-size: .78rem; color: var(--muted); padding-bottom: 6px; }
@@ -129,7 +136,7 @@
 </head>
 <body>
 <main>
-  <div class="top"><b>nopa</b></div>
+  <div class="top"><b>korda</b></div>
 
   <section class="view" id="v-loading"><p class="soft">One moment…</p></section>
 
@@ -155,7 +162,7 @@
     <div class="day" id="p-yours" hidden>
       <b>This is your circle</b>
       <p class="soft">Your people see this page. Your messages, thank-yous and replies are in the app.</p>
-      <a class="btn main" id="p-open-app" href="#">Open it in Nopa</a>
+      <a class="btn main" id="p-open-app" href="#">Open it in Korda</a>
     </div>
     <p id="p-why"></p>
     <div class="together" id="p-together"></div>
@@ -169,9 +176,8 @@
     </div>
     <div class="group">
       <p id="p-ask"></p>
-      <div class="pager"><button class="txt" id="p-prev">earlier</button><button class="txt" id="p-next">later</button></div>
-      <div class="cal" id="p-cal"></div>
-      <div class="legend"><span><i></i>someone is there</span><span><i class="none"></i>no one yet</span></div>
+      <div class="coming" id="p-cal"></div>
+      <button class="txt" id="p-more" hidden>more sessions</button>
     </div>
     <div class="day" id="p-day" hidden></div>
     <button class="btn" id="p-any">Or any time</button>
@@ -179,18 +185,19 @@
 
   <!-- the message -->
   <section class="view" id="v-note" hidden>
-    <button class="txt" id="n-back">back to the calendar</button>
+    <button class="txt" id="n-back">back to the sessions</button>
     <div class="group">
       <h1 id="n-for"></h1>
       <p class="soft" id="n-hint"></p>
     </div>
-    <div class="modes" role="group" aria-label="Write or say it">
+    <!-- Voice is parked until it can be screened (#41); the recorder below stays for later. -->
+    <div class="modes" role="group" aria-label="Write or say it" hidden>
       <button class="btn" id="n-mode-text" aria-pressed="true">Write</button>
       <button class="btn" id="n-mode-voice" aria-pressed="false">Say it</button>
     </div>
     <div class="group" id="n-text">
-      <label for="n-body">Your message</label>
-      <textarea id="n-body" maxlength="1000" placeholder="A few words for the day…"></textarea>
+      <label for="n-body">Your message, up to 280 characters</label>
+      <textarea id="n-body" maxlength="280" placeholder="A few words for the day…"></textarea>
       <p class="count" id="n-count"></p>
     </div>
     <div class="group" id="n-record" hidden>
@@ -225,13 +232,13 @@
       <button class="btn" id="t-email-go">Tell me</button>
     </div>
     <p id="t-email-done" hidden></p>
-    <button class="btn" id="t-another">Back to the calendar</button>
+    <button class="btn" id="t-another">Back to the sessions</button>
     <button class="txt" id="t-remove" style="align-self:center">remove my message</button>
     <div class="recruit">
       <p>Working towards something yourself?</p>
       <a id="t-own" href="#">Start your own circle</a>
     </div>
-    <p class="soft"><a id="t-feedback" href="#" style="color:inherit">Tell us what would make Nopa better</a></p>
+    <p class="soft"><a id="t-feedback" href="#" style="color:inherit">Tell us what would make Korda better</a></p>
   </section>
 </main>
 <script src="config.js"></script>

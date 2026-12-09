@@ -1,15 +1,15 @@
 import { Pressable, Text, View } from 'react-native';
-import { daysUntil, formatDate, type Corner } from '../lib/corner';
+import { daysUntil, formatDate, type Circle } from '../lib/circle';
 import { Button, Title } from '../ui/kit';
 import { fonts, useTheme } from '../ui/theme';
 
-export function CornersScreen(props: { corners: Corner[]; onOpen: (c: Corner) => void; onNew: () => void }) {
+export function CirclesScreen(props: { circles: Circle[]; onOpen: (c: Circle) => void; onNew: () => void }) {
   const t = useTheme();
   return (
     <View style={{ gap: 26 }}>
       <Title>Your goals</Title>
       <View style={{ borderTopWidth: 1, borderTopColor: t.line }}>
-        {props.corners.map((c) => {
+        {props.circles.map((c) => {
           const days = daysUntil(c.finish_date);
           return (
             <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={`Open ${c.name}`} onPress={() => props.onOpen(c)}

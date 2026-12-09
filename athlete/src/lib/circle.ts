@@ -1,6 +1,6 @@
-// Pure helpers for corners. No React Native imports, so they run under `node --test`.
+// Pure helpers for circles. No React Native imports, so they run under `node --test`.
 
-export type Corner = {
+export type Circle = {
   id: string;
   name: string;
   /** The athlete's first name, shown to supporters. */
@@ -9,12 +9,16 @@ export type Corner = {
   share_token: string;
   /** Private: opens this goal on another phone or browser. */
   owner_token: string;
+  /** #43: the sport sets the session words; the athlete's own names override them. */
+  sport: string;
+  session_words: Partial<Record<'light' | 'hard' | 'big', string>> | null;
+  show_titles: boolean;
   created_at: string;
 };
 
-export type CornerInput = { who: string; name: string; day: string; month: string; year: string };
+export type CircleInput = { who: string; name: string; day: string; month: string; year: string };
 
-export type CornerValidation =
+export type CircleValidation =
   | { ok: true; who: string; name: string; finishDate: string }
   | { ok: false; error: string };
 
@@ -25,7 +29,7 @@ export function toIsoDate(d: Date): string {
 }
 
 /** Check the create form. `today` is the athlete's local date. */
-export function validateCorner(input: CornerInput, today: Date = new Date()): CornerValidation {
+export function validateCircle(input: CircleInput, today: Date = new Date()): CircleValidation {
   const who = input.who.trim();
   if (!who) return { ok: false, error: 'Add your first name, so your people know whose link it is.' };
   if (who.length > 30) return { ok: false, error: 'Just your first name is enough.' };

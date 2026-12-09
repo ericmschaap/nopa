@@ -43,7 +43,7 @@ cd athlete && npx expo start --web     # athlete app in a browser tab   (leave r
 ## Walk the full loop (in the browser, about 2 minutes)
 
 1. **You:** in the athlete tab, give your first name, a goal and its day, tap **Begin**.
-   Accept the suggested usual week with **Fill my calendar**. You land on Today and your calendar.
+   Accept the suggested usual week with **Make my trail**. You land on Today and your trail.
 2. Tap **Send your link** (in the browser this copies it).
 3. **A friend:** paste the link into a private window. They see your goal, the weeks side by
    side and the calendar. Tap **Or any time** (or a day), write a few words (or **Say it** to
@@ -58,7 +58,7 @@ cd athlete && npx expo start --web     # athlete app in a browser tab   (leave r
 GitHub Pages serves `main`: the athlete app's web build at https://ericmschaap.github.io/nopa/app/
 and the supporter page at https://ericmschaap.github.io/nopa/supporter/, both on the hosted
 Supabase project. After changing `athlete/`, run `npm run athlete:publish-web` and commit `app/`.
-Phase 1 needs nothing more than this web build. The morning message needs the `nopa-cron`
+Phase 1 needs nothing more than this web build. The morning message needs the `korda-cron`
 edge function and its secrets (see `.env.example`).
 
 ## Run it on a real phone
@@ -95,7 +95,7 @@ that checks it in the archived change's `tasks.md`.
 - **Opening.** Under Today the athlete sees everything left for today or earlier, and the "any
   time" ones, as cards. Messages for a later day stay closed until that morning. Reading or
   starting to play marks a message opened (saved on the phone first, sent when there is signal).
-- **Morning message.** Web push, no account: a job every 15 minutes (`nopa-cron`) sends one line
+- **Morning message.** Web push, no account: a job every 15 minutes (`korda-cron`) sends one line
   between 7 and 12 local time on a training day with messages waiting.
 - **Deleting.** A sender removes their message with a token only their browser holds; the athlete
   removes any message or the whole goal. Audio is purged from storage within 15 minutes.

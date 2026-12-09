@@ -1,4 +1,4 @@
-// Nopa supporter page. No build step, no account: everything goes through the SQL functions
+// Korda supporter page. No build step, no account: everything goes through the SQL functions
 // the anon key may call, plus one upload into the notes bucket.
 (function () {
   'use strict';
@@ -6,28 +6,28 @@
   var CONFIG = window.NOPA_CONFIG || {};
   var SAMPLE_RATE = 22050;      // stored messages are mono 16-bit WAV at this rate
   var MAX_SECONDS = 60;
-  var WEEKS = 5;
-  var MAX_CHARS = 1000;
+  var SHOWN = 8;                // coming sessions listed before "more sessions"
+  var MAX_CHARS = 280;           // text only for now (#41)
   var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   var DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-  var TITLES = { easy: 'an easy one', hard: 'a hard one', long: 'a long one' };
+  var WORDS = { light: 'easy', hard: 'hard', big: 'big' };   // replaced by the circle's own words (#43)
 
   var $ = function (id) { return document.getElementById(id); };
   var params = new URLSearchParams(location.search);
   var token = params.get('c');
   var stopToken = params.get('stop');   // "stop these" link from an opened email
 
-  var corner = null;            // { name, athlete_name, finish_date, streak_weeks, this_week_kept }
-  var plan = [];                // [{ id, day, kind, minutes, messages }]
-  var picked = null;            // a day (YYYY-MM-DD) tapped on the calendar
+  var circle = null;            // { name, athlete_name, finish_date, words, sessions_together }
+  var plan = [];                // [{ id, day, kind, minutes, title, messages }]
+  var picked = null;            // a day (YYYY-MM-DD) picked from the coming sessions
   var target = null;            // the session the message is for; null is "any time"
   var recording = null;
   var note = null;              // { wav, durationMs, url }
   var mode = 'text';            // 'text' or 'voice'
-  var page = 0;                 // which block of weeks the calendar shows, 0 = this week
+  var shown = SHOWN;
   var lastSent = null;          // { t: delete token, ... } of the message just sent
   var status = {};              // delete token -> { opened_at, thanked_at, reply_kind, reply_body, email_asked }
-  var emailReady = null;        // can this Nopa send "they opened it" emails? (needs a sending address)
+  var emailReady = null;        // can this Korda send "they opened it" emails? (needs a sending address)
 
   // ---------- backend ----------
   function headers(extra) {
@@ -65,6 +65,17 @@
   function saveMine(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { /* private mode: nothing kept */ } }
   function rememberName(name) { try { localStorage.setItem('nopa.name', name); } catch (e) { /* fine */ } }
   function savedName() { try { return localStorage.getItem('nopa.name') || ''; } catch (e) { return ''; } }
+  // A random key for this browser, so the athlete can remove a sender without anyone having an
+  // account. Only its hash is stored with the message.
+  var senderKey = (function () {
+    var k = null;
+    try { k = localStorage.getItem('nopa.sender'); } catch (e) { /* private mode */ }
+    if (!/^[0-9a-f]{32,64}$/.test(k || '')) {
+      k = uuid().replace(/-/g, '');
+      try { localStorage.setItem('nopa.sender', k); } catch (e) { /* kept for this visit only */ }
+    }
+    return k;
+  })();
   function loadStatus() {
     var list = mine();
     if (!list.length) return Promise.resolve();
@@ -96,7 +107,7 @@
     try { return JSON.parse(localStorage.getItem('nopa.mine') || '[]').indexOf(token) >= 0; } catch (e) { return false; }
   }
   function replyAudio(t) {
-    return fetch(CONFIG.supabaseUrl + '/functions/v1/nopa-reply', {
+    return fetch(CONFIG.supabaseUrl + '/functions/v1/korda-reply', {
       method: 'POST', headers: headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ token: t }),
     }).then(function (res) { if (!res.ok) throw new Error('reply'); return res.json(); })
       .then(function (b) { if (!b || !b.url) throw new Error('reply'); return b.url; });
@@ -116,73 +127,53 @@
     return n < 7 ? DAYS[d.getDay()] : DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
   }
   function howLong(min) { if (min < 60) return min + ' minutes'; var h = Math.floor(min / 60), m = min % 60; return (h === 1 ? '1 hour' : h + ' hours') + (m ? ' ' + m : ''); }
-  function phrase(s) { var l = dayLabel(s.day); return (l === 'Today' || l === 'Tomorrow' ? l.toLowerCase() : l) + "'s " + TITLES[s.kind].replace(/^an? /, ''); }
+  function word(kind) { var w = (circle && circle.words && circle.words[kind]) || WORDS[kind]; return /^(easy|hard|big|light|long)$/i.test(w) ? w + ' one' : w; }
+  function withArticle(w) { return (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w; }
+  function phrase(s) { var l = dayLabel(s.day); return (l === 'Today' || l === 'Tomorrow' ? l.toLowerCase() : l) + "'s " + word(s.kind); }
   function mmss(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + pad(s % 60); }
-  function who() { return corner.athlete_name || 'them'; }
+  function who() { return circle.athlete_name || 'them'; }
   function sessionOn(day) { for (var i = 0; i < plan.length; i++) if (plan[i].day === day) return plan[i]; return null; }
   function show(view) {
     ['loading', 'notfound', 'offline', 'pick', 'note', 'sent'].forEach(function (v) { $('v-' + v).hidden = v !== view; });
     window.scrollTo(0, 0);
   }
 
-  // ---------- weeks side by side ----------
+  // ---------- sessions together (#43) ----------
   function drawTogether() {
-    var box = $('p-together'), weeks = corner.streak_weeks || 0, kept = !!corner.this_week_kept, name = who();
+    var box = $('p-together'), n = circle.sessions_together || 0, name = who();
     box.textContent = '';
-    var row = el('div', 'weeks'); row.setAttribute('aria-hidden', 'true');
-    for (var i = 0; i < Math.min(weeks, 12) - (kept ? 1 : 0); i++) row.appendChild(el('i', 'on'));
-    row.appendChild(el('i', kept ? 'on' : ''));               // this week: filled once someone has been there
-    box.appendChild(row);
-    var head, sub;
-    if (weeks === 0) {
-      head = 'Be the first one there';
-      sub = 'One message from you and ' + name + ' is not doing this alone.';
-    } else {
-      head = weeks === 1 ? 'One week side by side' : weeks + ' weeks side by side';
-      var count = weeks === 1 ? 'This week ' + name + ' opened a message from someone in the circle.'
-        : 'Every week for ' + weeks + ' weeks, ' + name + ' has opened a message from someone in the circle.';
-      sub = kept ? count : count + ' This week is still open. Will it be you?';
-    }
-    var b = el('b', null, head); b.id = 'together-head'; box.appendChild(b);
-    var s = el('span', 'soft', sub); s.id = 'together-sub'; box.appendChild(s);
+    var b = el('b', null, n === 0 ? 'Be there for the first one' : n === 1 ? 'One session together' : n + ' sessions together');
+    b.id = 'together-head'; box.appendChild(b);
+    var sub = el('span', 'soft', n === 0 ? 'One message from you and ' + name + ' is not doing this alone.'
+      : 'Every one a session ' + name + ' did with people around them.');
+    sub.id = 'together-sub'; box.appendChild(sub);
   }
 
-  // ---------- the calendar ----------
+  // ---------- the coming sessions (#43, replaces the calendar) ----------
   function drawCalendar() {
     var box = $('p-cal'), today = iso(new Date());
-    var first = addDays(today, -((parse(today).getDay() + 6) % 7));
-    var start = addDays(first, page * WEEKS * 7), end = addDays(start, WEEKS * 7 - 1);
-    var lastDay = plan.length ? plan[plan.length - 1].day : today;
-    $('p-prev').disabled = page === 0;
-    $('p-next').disabled = end >= lastDay;
+    var open = plan.filter(function (s) { return s.day >= today; });
     box.textContent = '';
-    var a = parse(start).getMonth(), z = parse(end).getMonth();
-    box.appendChild(el('div', 'mo', a === z ? MONTHS[a] : MONTHS[a] + ' – ' + MONTHS[z]));
-    ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach(function (w) { box.appendChild(el('div', 'wd', w)); });
-    for (var i = 0; i < WEEKS * 7; i++) (function (day) {
-      var s = sessionOn(day), past = day < today, can = s && !past, d = parse(day);
-      var cell = el(can ? 'button' : 'div', 'd' + (s ? ' has' : '') + (day === today ? ' today' : '') + (day === picked ? ' sel' : '') + (past ? ' past' : ''));
-      cell.appendChild(el('span', 'n', String(d.getDate())));
-      var m = el('span', 'm');
-      if (can) {
-        if (s.messages === 0) m.appendChild(el('i', 'none'));
-        for (var k = 0; k < Math.min(s.messages, 3); k++) m.appendChild(el('i'));
-        if (s.messages > 3) m.appendChild(el('span', null, '+'));
-      }
-      cell.appendChild(m);
-      cell.setAttribute('data-day', day);
-      cell.setAttribute('aria-label', DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] +
-        (can ? ', ' + TITLES[s.kind] + ', ' + (s.messages === 0 ? 'no one yet' : s.messages === 1 ? '1 message' : s.messages + ' messages') : ''));
-      if (can) cell.onclick = function () { picked = day; drawPick(); };
-      box.appendChild(cell);
-    })(addDays(start, i));
+    open.slice(0, shown).forEach(function (s) {
+      var d = parse(s.day);
+      var b = el('button', 's' + (s.day === today ? ' today' : '') + (s.day === picked ? ' sel' : ''));
+      var what = dayLabel(s.day) + ': ' + word(s.kind) + (s.title ? ', ' + s.title : '');
+      b.appendChild(el('span', null, what));
+      b.appendChild(el('span', 'who', s.messages === 0 ? 'open' : s.messages === 1 ? '1 is there' : s.messages + ' are there'));
+      b.setAttribute('data-day', s.day);
+      b.setAttribute('aria-label', DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ', ' + what + ', ' +
+        (s.messages === 0 ? 'no one yet' : s.messages === 1 ? '1 message' : s.messages + ' messages'));
+      b.onclick = function () { picked = s.day; drawPick(); };
+      box.appendChild(b);
+    });
+    $('p-more').hidden = open.length <= shown;
   }
   function drawPick() {
-    $('p-who').textContent = (corner.athlete_name || 'Someone close to you') + ' is working towards';
-    $('p-name').textContent = corner.name;
-    $('p-date').textContent = fmtDate(corner.finish_date);
-    document.title = corner.name + ' – Nopa';
-    $('p-why').textContent = 'Leave ' + who() + ' a few words or a short voice message for one of the training days. ' +
+    $('p-who').textContent = (circle.athlete_name || 'Someone close to you') + ' is working towards';
+    $('p-name').textContent = circle.name;
+    $('p-date').textContent = fmtDate(circle.finish_date);
+    document.title = circle.name + ' – Korda';
+    $('p-why').textContent = 'Leave ' + who() + ' a few words for one of the training days. ' +
       who() + ' opens them on the morning of that day.';
     drawTogether();
     drawMine();
@@ -196,7 +187,7 @@
     var box = $('p-day'), s = picked ? sessionOn(picked) : null;
     box.textContent = ''; box.hidden = !s;
     if (s) {
-      box.appendChild(el('b', null, dayLabel(s.day) + ', ' + TITLES[s.kind]));
+      box.appendChild(el('b', null, dayLabel(s.day) + ', ' + withArticle(word(s.kind)) + (s.title ? ': ' + s.title : '')));
       box.appendChild(el('p', 'soft', howLong(s.minutes) + '. ' + (s.messages === 0 ? 'No one is there yet.' : s.messages === 1 ? 'One person is already there.' : s.messages + ' people are already there.')));
       var go = el('button', 'btn main', s.messages === 0 ? 'Be the first' : 'Be there too'); go.id = 'p-go';
       go.onclick = function () { openNote(s); };
@@ -246,9 +237,9 @@
     $('p-own').href = startUrl('opened_on_link');
   }
   function load() {
-    return Promise.all([rpc('get_corner_by_token', { p_token: token }), rpc('get_plan_by_token', { p_token: token })]).then(function (r) {
+    return Promise.all([rpc('get_circle_by_token', { p_token: token }), rpc('get_plan_by_token', { p_token: token })]).then(function (r) {
       if (!r[0] || !r[0].length) { var e = new Error('not found'); e.notFound = true; throw e; }
-      corner = r[0][0]; plan = r[1] || [];
+      circle = r[0][0]; plan = r[1] || [];
       return loadStatus();
     });
   }
@@ -313,7 +304,7 @@
   }
   function countChars() {
     var left = MAX_CHARS - $('n-body').value.length;
-    $('n-count').textContent = left < 200 ? left + ' characters left' : '';
+    $('n-count').textContent = left <= 60 ? (left === 1 ? '1 character left' : left + ' characters left') : '';
   }
   function resetRecord() {
     $('n-timer').hidden = true; $('n-rec').textContent = 'Record'; $('n-rec').className = 'btn main'; $('n-rec').disabled = false;
@@ -387,11 +378,11 @@
     $('n-send').disabled = true; $('n-redo').disabled = true; $('n-send').textContent = 'Sending…';
     var send;
     if (mode === 'text') {
-      send = rpc('submit_message', { p_token: token, p_sender_name: name, p_body: body, p_session_id: target ? target.id : null });
+      send = rpc('submit_message', { p_token: token, p_sender_name: name, p_sender_key: senderKey, p_body: body, p_session_id: target ? target.id : null });
     } else {
       var path = 'inbox/' + token + '/' + uuid() + '.wav';
       send = uploadWav(path, note.wav).then(function () {
-        return rpc('submit_message', { p_token: token, p_sender_name: name, p_audio_path: path, p_duration_ms: note.durationMs, p_session_id: target ? target.id : null });
+        return rpc('submit_message', { p_token: token, p_sender_name: name, p_sender_key: senderKey, p_audio_path: path, p_duration_ms: note.durationMs, p_session_id: target ? target.id : null });
       });
     }
     send.then(function (rows) {
@@ -410,15 +401,22 @@
       show('sent');
       load().catch(function () {});   // so the calendar and the weeks side by side are fresh
     }).catch(function (e) {
-      sendError(/too_many/.test(e && e.message)
-        ? 'A lot of messages have arrived for ' + who() + ' in the last hour. Please try again a little later.'
+      var why = (e && e.message) || '';
+      sendError(/too_many_messages_sender/.test(why)
+        ? "You've sent " + who() + ' a lot today. Thank you! Please leave the next one for later.'
+        : /too_many/.test(why)
+        ? 'A lot of messages have arrived for ' + who() + ' just now. Please try again a little later.'
+        : /sender_removed/.test(why)
+        ? 'This circle is not taking messages from this browser.'
+        : /message_too_long/.test(why)
+        ? 'That is a little long. Keep it to 280 characters.'
         : "Your message didn't go through. Check your connection and try again.");
     }).then(function () {
       $('n-send').disabled = false; $('n-redo').disabled = false; $('n-send').textContent = 'Send';
     });
   }
 
-  // ---------- "tell me when they open it" (only once Nopa can send email) ----------
+  // ---------- "tell me when they open it" (only once Korda can send email) ----------
   function checkEmailReady() {
     if (emailReady !== null) return Promise.resolve(emailReady);
     return rpc('opened_email_ready', {}).then(function (ok) { emailReady = ok === true; return emailReady; })
@@ -451,15 +449,14 @@
     var url = new URL(location.href); url.searchParams.delete('stop');
     history.replaceState(null, '', url.toString());
     return rpc('stop_opened_emails', { p_stop_token: stopToken }).then(function (ok) {
-      $('p-notice').textContent = ok ? "Done. You won't get any more emails from Nopa." : 'There was nothing left to stop: no more emails will come.';
+      $('p-notice').textContent = ok ? "Done. You won't get any more emails from Korda." : 'There was nothing left to stop: no more emails will come.';
       $('p-notice').hidden = false;
     }).catch(function () {});
   }
 
   function init() {
     $('p-any').onclick = function () { openNote(null); };
-    $('p-prev').onclick = function () { page = Math.max(0, page - 1); drawCalendar(); };
-    $('p-next').onclick = function () { page++; drawCalendar(); };
+    $('p-more').onclick = function () { shown += SHOWN; drawCalendar(); };
     $('n-back').onclick = function () { stopRecording(); $('n-preview').pause(); show('pick'); };
     $('n-mode-text').onclick = function () { setMode('text'); };
     $('n-mode-voice').onclick = function () { setMode('voice'); };

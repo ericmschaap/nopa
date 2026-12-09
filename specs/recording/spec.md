@@ -8,8 +8,10 @@ Verified by `e2e/supporter.spec.mjs` and `e2e/db.test.mjs`.
 
 ## Requirements
 
-### R1 — Record in the browser
-The system SHALL let a supporter record a voice note of up to 60 seconds in the browser, and
+### R1 — Record in the browser (parked in 019: text only for now)
+Voice is parked until it can be screened (#41). The recorder stays in the code, hidden; while
+it is parked the system SHALL refuse new voice messages and audio uploads from the link.
+Older voice messages still play. When voice returns, the system SHALL let a supporter record a voice note of up to 60 seconds in the browser, and
 listen back or re-record before sending.
 
 - GIVEN a supporter who has picked a day (or "any time") on a valid share link
@@ -69,22 +71,26 @@ plan yet, a message can still be left.
   WHEN they send a message
   THEN it is attached to no session.
 
-### R7 — Written or spoken (added in 012)
-The system SHALL let a sender write a message (up to 1,000 characters) or record one. Writing
-SHALL be the default; recording SHALL be one tap away and equally prominent.
+### R7 — Written, 280 characters (added in 012, changed in 019)
+The system SHALL let a sender write a message of up to 280 characters, counted without the
+spaces around it. The limit SHALL be said plainly next to the box. There is no recording for now.
 
-- GIVEN a sender on a laptop
-  WHEN they open the message screen
-  THEN a text box is ready, with "Say it" beside "Write".
+- GIVEN a sender on the message screen
+  WHEN it opens
+  THEN a text box is ready, labelled "Your message, up to 280 characters", and there is no "Say it".
 
 - GIVEN a sender with nothing written
   WHEN they tap Send
   THEN nothing is sent and they are asked to write a few words first.
 
+- GIVEN a message of 281 characters (from any client)
+  WHEN it is sent
+  THEN it is refused with `message_too_long`; a voice message is refused with `text_only`.
+
 ### R8 — Limits against a leaked link (added in 012)
 The system SHALL accept uploads only into the folder of a real share link
 (`inbox/<share token>/`), at most 20 an hour per link, and at most 30 messages an hour per
-circle. Uploads never attached to a message SHALL be removed after a day.
+circle (more limits per browser and per day in `message-safety` R3). Uploads never attached to a message SHALL be removed after a day.
 
 - GIVEN a link forwarded far beyond the circle
   WHEN a 31st message arrives within an hour
