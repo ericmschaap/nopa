@@ -41,6 +41,10 @@ export type NoteRow = {
   held_reason: 'link' | 'contact' | 'gibberish' | 'words' | null;
   /** When the athlete sent a heart back (013). */
   thanked_at: string | null;
+  /** "Any training day" messages: the day it was given out (#40). */
+  due_on: string | null;
+  /** A loved message brought back on a quiet training day (#40). */
+  resurfaced_on: string | null;
 };
 
 /** The athlete's reply to one message (013): a few words, or up to 20 s of voice. */
@@ -59,7 +63,7 @@ export type RemovedSender = { id: string; sender_name: string; blocked_at: strin
 export async function listNotes(circleId: string): Promise<NoteRow[]> {
   const { data, error } = await supabase
     .from('notes')
-    .select('id, session_id, sender_name, kind, body, audio_path, duration_ms, created_at, heard_at, thanked_at, hidden_at, held_reason')
+    .select('id, session_id, sender_name, kind, body, audio_path, duration_ms, created_at, heard_at, thanked_at, hidden_at, held_reason, due_on, resurfaced_on')
     .eq('circle_id', circleId)
     .order('created_at');
   if (error) throw error;
@@ -86,7 +90,7 @@ export async function getCircleStreak(circleId: string): Promise<Streak> {
 
 /** The circle's training sessions, earliest first. */
 export async function listSessions(circleId: string): Promise<PlanSession[]> {
-  const { data, error } = await supabase.from('sessions').select('id, day, kind, minutes').eq('circle_id', circleId).order('day');
+  const { data, error } = await supabase.from('sessions').select('id, day, kind, minutes, starts_at, title').eq('circle_id', circleId).order('day');
   if (error) throw error;
   return data as PlanSession[];
 }
@@ -123,10 +127,19 @@ export async function fetchCalendar(link: string): Promise<string> {
 }
 
 /** Replace the plan from `from` with sessions brought in from a calendar. Returns how many there are now. */
-export async function importPlan(circleId: string, sessions: { day: string; kind: Kind; minutes: number }[], from: string): Promise<number> {
+export async function importPlan(circleId: string, sessions: { day: string; kind: Kind; minutes: number; start: string | null; title: string | null }[], from: string): Promise<number> {
   const { data, error } = await supabase.rpc('import_plan', { p_circle_id: circleId, p_sessions: sessions, p_from: from });
   if (error) throw error;
   return data as number;
+}
+
+/**
+ * Get today ready (#40): "any training day" messages are given out one or two a training day,
+ * and a quiet training day brings back a loved message. Safe to call again.
+ */
+export async function prepareDay(circleId: string, day: string): Promise<void> {
+  const { error } = await supabase.rpc('prepare_day', { p_circle_id: circleId, p_day: day });
+  if (error) throw error;
 }
 
 /** Take a message out of the circle (and its audio out of storage). */
@@ -205,6 +218,20 @@ export async function savePushSubscription(sub: { endpoint: string; p256dh: stri
   const { error } = await supabase.rpc('save_push_subscription', {
     p_endpoint: sub.endpoint, p_p256dh: sub.p256dh, p_auth: sub.auth, p_time_zone: timeZone,
   });
+  if (error) throw error;
+}
+
+export type PushPrefs = { hour: number; namesOnly: boolean };
+
+/** This device's push settings, or null when it has no push. */
+export async function getPushPrefs(endpoint: string): Promise<PushPrefs | null> {
+  const { data, error } = await supabase.from('push_subscriptions').select('nudge_hour, names_only').eq('endpoint', endpoint).maybeSingle();
+  if (error) throw error;
+  return data ? { hour: data.nudge_hour, namesOnly: data.names_only } : null;
+}
+
+export async function setPushPrefs(endpoint: string, prefs: PushPrefs): Promise<void> {
+  const { error } = await supabase.rpc('set_push_prefs', { p_endpoint: endpoint, p_hour: prefs.hour, p_names_only: prefs.namesOnly });
   if (error) throw error;
 }
 

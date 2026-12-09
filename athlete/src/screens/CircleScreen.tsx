@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Share, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import {
-  deleteCircle, getCircleStreak, hideNote, letBackIn, listNotes, listRemovedSenders, listReplies, listSessions, newShareToken, removeNote,
+  deleteCircle, getCircleStreak, hideNote, letBackIn, listNotes, prepareDay, type PushPrefs, listRemovedSenders, listReplies, listSessions, newShareToken, removeNote,
   releaseNote, removeSender, removeSession, setSession, type NoteRow, type RemovedSender, type ReplyRow,
 } from '../lib/api';
 import { config } from '../lib/config';
@@ -10,10 +10,10 @@ import { daysUntil, formatDate, ownLink, shareLink, type Circle } from '../lib/c
 import { circleLine, circlePeople } from '../lib/avatar';
 import { heardOutbox } from '../lib/heard';
 import {
-  closedFor, dayLabel, dotsByDay, howLong, isoDay, KINDS, KIND_TITLE, openedOn, openNow, USUAL_MINUTES, waitingLine,
+  cameBack, closedFor, dayLabel, dotsByDay, howLong, isoDay, KINDS, KIND_TITLE, openedOn, openNow, USUAL_MINUTES, waitingLine,
   type Kind, type PlanSession,
 } from '../lib/plan';
-import { nudgeState, turnNudgeOff, turnNudgeOn, type NudgeState } from '../lib/push';
+import { nudgeState, pushPrefs, savePushPrefs, turnNudgeOff, turnNudgeOn, type NudgeState } from '../lib/push';
 import type { Streak } from '../lib/streak';
 import { Calendar, type CalendarDay } from '../ui/Calendar';
 import { Body, Button, Moment, Oops, Panel, Row, Rule, Title } from '../ui/kit';
@@ -76,6 +76,7 @@ export function CircleScreen(props: {
     setLoadError(false);
     try {
       await heardOutbox.flush();
+      await prepareDay(circle.id, today).catch(() => undefined);   // gives out today's "any training day" messages (#40)
       const pending = await heardOutbox.pendingIds();
       const [plan, list, shared, out] = await Promise.all([
         listSessions(circle.id), listNotes(circle.id), getCircleStreak(circle.id), listRemovedSenders(circle.id),
@@ -90,9 +91,11 @@ export function CircleScreen(props: {
     } catch {
       setLoadError(true);
     }
-  }, [circle.id]);
+  }, [circle.id, today]);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => { nudgeState().then(setNudge).catch(() => setNudge('unsupported')); }, []);
+  const [prefs, setPrefs] = useState<PushPrefs | null>(null);
+  useEffect(() => { if (nudge === 'on') pushPrefs().then(setPrefs).catch(() => setPrefs(null)); else setPrefs(null); }, [nudge]);
 
   if (loadError) {
     return (
@@ -108,6 +111,7 @@ export function CircleScreen(props: {
   const todaySession = sessions.find((s) => s.day === today) ?? null;
   const waitingNow = openNow(sessions, notes, today);
   const openedToday = openedOn(notes, today);
+  const backToday = cameBack(notes, today);
   const session = sessions.find((s) => s.day === selected) ?? null;
   const dots = dotsByDay(sessions, notes, today);
   const calendar: Record<string, CalendarDay> = {};
@@ -157,14 +161,17 @@ export function CircleScreen(props: {
     if (Platform.OS === 'web') return copy('share', link);
     await Share.share({ message: `I'm working towards ${circle.name}. Pick one of my training days and leave me a few words or a voice message. I'll open it that morning: ${link}` });
   }
-  const toggleNudge = () => act(async () => setNudge(await (nudge === 'on' ? turnNudgeOff() : turnNudgeOn())), "The morning message couldn't be set up. Try again.");
+  const toggleNudge = () => act(async () => setNudge(await (nudge === 'on' ? turnNudgeOff() : turnNudgeOn())), "The training-day message couldn't be set up. Try again.");
+  const changePrefs = (next: PushPrefs) => act(async () => { await savePushPrefs(next); setPrefs(next); }, saveError);
+  const hourLabel = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
   // ----- today -----
   const todayTitle = todaySession ? `Today, ${KIND_TITLE[todaySession.kind]}` : 'Today';
   const todayLine = waitingNow.length > 0
     ? waitingLine(waitingNow.length)
     : openedToday.length > 0 ? 'You have opened everything that came in. Here it is again.'
-      : todaySession ? 'Nothing yet today. Messages people leave for today show up here.' : 'A rest day. Nothing new is waiting.';
+      : backToday.length > 0 ? 'Something you loved, back for today.'
+        : todaySession ? 'Messages people leave for today show up here.' : 'A rest day.';
 
   return (
     <View style={{ gap: 28 }}>
@@ -178,10 +185,10 @@ export function CircleScreen(props: {
         <Moment>{todayTitle}</Moment>
         <Body soft testID="waiting">{todayLine}</Body>
         <Held held={held} busy={busy}
-          onShow={(n) => act(async () => { await releaseNote(n.id); setNotes((all) => all.map((x) => (x.id === n.id ? { ...x, held_reason: null } : x))); }, saveError)}
+          onShow={(n) => act(async () => { await releaseNote(n.id); await refresh(); }, saveError)}
           onRemove={(n) => act(() => remove(n), saveError)}
           onRemoveSender={(n) => act(() => removeWhoSent(n), saveError)} />
-        <Messages notes={[...waitingNow, ...openedToday]} circleId={circle.id} replies={replies} onReplied={refresh} onOpened={opened} onRemove={remove}
+        <Messages notes={[...waitingNow, ...openedToday, ...backToday]} circleId={circle.id} replies={replies} onReplied={refresh} onOpened={opened} onRemove={remove}
           onHide={hide} onRemoveSender={removeWhoSent} />
       </View>
 
@@ -251,18 +258,30 @@ export function CircleScreen(props: {
 
       <Rule />
       <View style={{ gap: 10 }}>
-        <Moment>Morning message</Moment>
+        <Moment>Training-day message</Moment>
         {nudge === 'needs-home-screen' ? (
-          <Body soft>On an iPhone, add Nopa to your home screen first (Share, then Add to Home Screen) and open it from there. Then you can get a message on the morning of a training day when something is waiting.</Body>
+          <Body soft>On an iPhone, add Nopa to your home screen first (Share, then Add to Home Screen) and open it from there. Then you get one message on every training day, with who is with you.</Body>
         ) : nudge === 'unsupported' ? (
-          <Body soft>This browser can't show a morning message. Open your goal in Chrome, Edge, Firefox or Safari to turn it on.</Body>
+          <Body soft>This browser can't show a training-day message. Open your goal in Chrome, Edge, Firefox or Safari to turn it on.</Body>
         ) : nudge === 'blocked' ? (
-          <Body soft>Notifications are blocked for Nopa in this browser's settings. Allow them there to get a message on training-day mornings.</Body>
+          <Body soft>Notifications are blocked for Nopa in this browser's settings. Allow them there to get a message on training days.</Body>
         ) : (
           <>
             <Body soft>{nudge === 'on'
-              ? 'On. On the morning of a training day with messages waiting, you get one line, around 7.'
-              : 'Get one line on the morning of a training day when messages are waiting, around 7.'}</Body>
+              ? `On. One message on every training day at ${hourLabel(prefs?.hour ?? 7)}, or 30 minutes before a session with a start time.`
+              : 'Get one message on every training day, with who is with you. Never more than one a day.'}</Body>
+            {nudge === 'on' && prefs ? (
+              <View testID="push-prefs" style={{ gap: 8 }}>
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                  <Button label="earlier" kind="text" disabled={busy || prefs.hour <= 5} onPress={() => changePrefs({ ...prefs, hour: prefs.hour - 1 })} />
+                  <Text testID="push-hour" style={{ fontFamily: fonts.medium, fontSize: 17, color: t.ink }}>{hourLabel(prefs.hour)}</Text>
+                  <Button label="later" kind="text" disabled={busy || prefs.hour >= 20} onPress={() => changePrefs({ ...prefs, hour: prefs.hour + 1 })} />
+                </View>
+                <Button testID="names-only" kind="text"
+                  label={prefs.namesOnly ? 'Lock screen: names only. Show the first words too?' : 'Lock screen shows the first words. Names only?'}
+                  disabled={busy} onPress={() => changePrefs({ ...prefs, namesOnly: !prefs.namesOnly })} />
+              </View>
+            ) : null}
             <Button testID="nudge" label={nudge === 'on' ? 'Turn it off' : 'Turn it on'} disabled={busy} onPress={toggleNudge} />
           </>
         )}

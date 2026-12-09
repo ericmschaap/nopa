@@ -7,6 +7,7 @@ import { BricolageGrotesque_500Medium } from '@expo-google-fonts/bricolage-grote
 import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold';
 import { Platform } from 'react-native';
 import { claimCircle, listCircles, recordCircleSource } from './src/lib/api';
+import { markDayRead, takePushedDay } from './src/lib/pushed';
 import { arrivalFrom, rememberArrival, takeArrival, webStore, withoutArrival } from './src/lib/source';
 import { isConfigured } from './src/lib/config';
 import type { Circle } from './src/lib/circle';
@@ -86,7 +87,9 @@ export default function App() {
       const hadLink = Platform.OS === 'web' && typeof window !== 'undefined' && window.location.search.includes('own=');
       if (hadLink && !(await claimFromLink())) setClaimFailed(true);
       void heardOutbox.flush(); // anything opened last time without signal
+      const pushed = takePushedDay();
       const list = await listCircles();
+      if (pushed) await markDayRead(list, pushed).catch(() => undefined);
       setCircles(list);
       if (list.length === 1) setScreen({ name: 'circle', circle: list[0] });
       setState('ready');

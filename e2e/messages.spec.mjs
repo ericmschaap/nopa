@@ -45,9 +45,9 @@ test('a voice message plays on tap and counts as opened; "Play all" plays them i
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () { window.__plays++; return play.apply(this, arguments); };
   });
-  const { circle } = await athleteWithCircle(page, { plan: [[0, 'hard', 45]] });
-  const a = await sendVoice(circle, 'Anna');
-  await sendVoice(circle, 'Ben');
+  const { circle, sessions } = await athleteWithCircle(page, { plan: [[0, 'hard', 45]] });
+  const a = await sendVoice(circle, 'Anna', { sessionId: sessions[0].id });
+  await sendVoice(circle, 'Ben', { sessionId: sessions[0].id });
   await refresh(page);
   await expect(page.getByTestId('waiting')).toHaveText('2 messages are waiting for you.');
   await page.getByTestId(`card-${a.id}`).getByRole('button', { name: 'Play' }).click();
@@ -56,13 +56,13 @@ test('a voice message plays on tap and counts as opened; "Play all" plays them i
   await expect(page.getByRole('button', { name: 'Play all 2 voice messages' })).toBeVisible();
 });
 
-test('messages for a later day stay closed until that day; "any time" ones open today', async ({ page }) => {
+test('messages for a later day stay closed until that day; "any training day" ones wait for a training day (#40)', async ({ page }) => {
   const { circle, sessions } = await athleteWithCircle(page, { plan: [[2, 'long', 90]] });
   await sendText(circle, 'Anna', 'For Saturday', { sessionId: sessions[0].id });
   await sendText(circle, 'Ben', 'Whenever you like');
   await refresh(page);
-  await expect(page.getByTestId('waiting')).toHaveText('One message is waiting for you.');
-  await expect(page.getByTestId(/^card-/)).toHaveCount(1);
+  await expect(page.getByTestId('waiting')).toHaveText('A rest day.');
+  await expect(page.getByTestId(/^card-/)).toHaveCount(0);
   await page.getByTestId(`day-${sessions[0].day}`).click();
   await expect(page.getByTestId('day-detail')).toContainText('One message is waiting for you. It opens that morning.');
   await expect(page.getByText('For Saturday')).toHaveCount(0);
@@ -110,7 +110,8 @@ test('message-safety: removing a sender takes all they sent and keeps them out; 
   await expect(friend.getByRole('heading', { name: 'Thank you' })).toBeVisible();
   const anna = await sendText(circle, 'Anna', 'Go well');
   await refresh(page);
-  await expect(page.getByTestId(/^card-/)).toHaveCount(3);
+  // Three "any training day" messages: two are given out today, one per person (#40).
+  await expect(page.getByTestId(/^card-/)).toHaveCount(2);
 
   const [first] = (await admin(`/rest/v1/notes?circle_id=eq.${circle.id}&sender_name=eq.Rob&order=created_at`)).json;
   await page.getByTestId(`card-${first.id}`).getByRole('button', { name: 'hide or remove' }).click();

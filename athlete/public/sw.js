@@ -1,11 +1,11 @@
-// Nopa's service worker: shows the morning nudge and opens the app when it is tapped.
+// The service worker: shows the training-day message (#40) and opens the app when it is tapped.
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { data = { body: event.data && event.data.text() }; }
   event.waitUntil(self.registration.showNotification(data.title || 'Nopa', {
     body: data.body || 'Messages are waiting for you.',
     icon: 'icon-192.png',
-    tag: 'nopa-morning',
+    tag: 'training-day',
     data: { url: data.url || self.registration.scope },
   }));
 });

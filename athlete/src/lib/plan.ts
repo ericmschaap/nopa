@@ -1,8 +1,18 @@
 // The plan and its calendar: pure helpers, no React Native imports.
 
 export type Kind = 'easy' | 'hard' | 'long';
-export type PlanSession = { id: string; day: string; kind: Kind; minutes: number };
-export type PlanNote = { id: string; session_id: string | null; sender_name: string; created_at: string; heard_at: string | null };
+export type PlanSession = {
+  id: string; day: string; kind: Kind; minutes: number;
+  /** From an imported calendar: local start time ("18:00:00") and the session's own title. */
+  starts_at?: string | null; title?: string | null;
+};
+export type PlanNote = {
+  id: string; session_id: string | null; sender_name: string; created_at: string; heard_at: string | null;
+  /** "Any training day" messages: the day it was given out (#40); null while it waits its turn. */
+  due_on?: string | null;
+  /** A loved message brought back on a quiet training day (#40). */
+  resurfaced_on?: string | null;
+};
 /** Monday first. null is a rest day. */
 export type UsualWeek = ({ kind: Kind; minutes: number } | null)[];
 
@@ -94,16 +104,23 @@ function sessionDay(n: PlanNote, sessions: PlanSession[]): string | null {
 
 /**
  * The messages the athlete can open now, oldest first: unopened ones left for today or an
- * earlier day, and the "any time" ones. Messages for a later day stay closed until that day.
+ * earlier day, and the "any training day" ones given out by today (one or two a training day,
+ * see prepare_day in the database). Messages for a later day stay closed until that day.
  */
 export function openNow<N extends PlanNote>(sessions: PlanSession[], notes: N[], today: string): N[] {
   return notes
     .filter((n) => {
       if (n.heard_at) return false;
+      if (!n.session_id) return !!n.due_on && n.due_on <= today;
       const day = sessionDay(n, sessions);
       return day === null || day <= today;
     })
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
+
+/** A message the athlete loved, back on a quiet training day (already opened, so shown apart). */
+export function cameBack<N extends PlanNote>(notes: N[], today: string): N[] {
+  return notes.filter((n) => n.resurfaced_on === today && !(n.heard_at && isoDay(new Date(n.heard_at)) === today));
 }
 
 /** Messages opened on a given (local) day, oldest first: they stay there to read or play again. */
@@ -125,6 +142,7 @@ export function dotsByDay(sessions: PlanSession[], notes: PlanNote[], today: str
   const at = (day: string) => (out[day] ??= { waiting: 0, heard: 0 });
   for (const n of notes) {
     if (n.heard_at) { at(isoDay(new Date(n.heard_at))).heard++; continue; }
+    if (!n.session_id && !n.due_on) continue;   // waiting its turn for a training day
     const day = sessionDay(n, sessions);
     at(day !== null && day > today ? day : today).waiting++;
   }

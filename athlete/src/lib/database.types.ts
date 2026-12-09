@@ -167,14 +167,14 @@ isOneToOne: true
                   ]
                 },"notes": {
                   Row: {
-                    "audio_path": string | null,"body": string | null,"circle_id": string,"created_at": string,"delete_token_hash": string | null,"duration_ms": number | null,"heard_at": string | null,"held_reason": string | null,"hidden_at": string | null,"id": string,"kind": string,"sender_key_hash": string | null,"sender_name": string,"session_id": string | null,"thanked_at": string | null
+                    "audio_path": string | null,"body": string | null,"circle_id": string,"created_at": string,"delete_token_hash": string | null,"due_on": string | null,"duration_ms": number | null,"heard_at": string | null,"held_reason": string | null,"hidden_at": string | null,"id": string,"kind": string,"resurfaced_on": string | null,"sender_key_hash": string | null,"sender_name": string,"session_id": string | null,"thanked_at": string | null,"sender_of": string | null
                   }
-                  ComputedFields: never
+                  ComputedFields: "sender_of"
                   Insert: {
-                    "audio_path"?: string | null,"body"?: string | null,"circle_id": string,"created_at"?: string,"delete_token_hash"?: string | null,"duration_ms"?: number | null,"heard_at"?: string | null,"held_reason"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind"?: string,"sender_key_hash"?: string | null,"sender_name": string,"session_id"?: string | null,"thanked_at"?: string | null
+                    "audio_path"?: string | null,"body"?: string | null,"circle_id": string,"created_at"?: string,"delete_token_hash"?: string | null,"due_on"?: string | null,"duration_ms"?: number | null,"heard_at"?: string | null,"held_reason"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind"?: string,"resurfaced_on"?: string | null,"sender_key_hash"?: string | null,"sender_name": string,"session_id"?: string | null,"thanked_at"?: string | null
                   }
                   Update: {
-                    "audio_path"?: string | null,"body"?: string | null,"circle_id"?: string,"created_at"?: string,"delete_token_hash"?: string | null,"duration_ms"?: number | null,"heard_at"?: string | null,"held_reason"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind"?: string,"sender_key_hash"?: string | null,"sender_name"?: string,"session_id"?: string | null,"thanked_at"?: string | null
+                    "audio_path"?: string | null,"body"?: string | null,"circle_id"?: string,"created_at"?: string,"delete_token_hash"?: string | null,"due_on"?: string | null,"duration_ms"?: number | null,"heard_at"?: string | null,"held_reason"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind"?: string,"resurfaced_on"?: string | null,"sender_key_hash"?: string | null,"sender_name"?: string,"session_id"?: string | null,"thanked_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -193,14 +193,14 @@ isOneToOne: false
                   ]
                 },"push_subscriptions": {
                   Row: {
-                    "auth": string,"created_at": string,"endpoint": string,"id": string,"last_nudged_on": string | null,"nudge_hour": number,"owner_id": string,"p256dh": string,"time_zone": string
+                    "auth": string,"created_at": string,"endpoint": string,"id": string,"last_nudged_on": string | null,"names_only": boolean,"nudge_hour": number,"owner_id": string,"p256dh": string,"time_zone": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "auth": string,"created_at"?: string,"endpoint": string,"id"?: string,"last_nudged_on"?: string | null,"nudge_hour"?: number,"owner_id"?: string,"p256dh": string,"time_zone": string
+                    "auth": string,"created_at"?: string,"endpoint": string,"id"?: string,"last_nudged_on"?: string | null,"names_only"?: boolean,"nudge_hour"?: number,"owner_id"?: string,"p256dh": string,"time_zone": string
                   }
                   Update: {
-                    "auth"?: string,"created_at"?: string,"endpoint"?: string,"id"?: string,"last_nudged_on"?: string | null,"nudge_hour"?: number,"owner_id"?: string,"p256dh"?: string,"time_zone"?: string
+                    "auth"?: string,"created_at"?: string,"endpoint"?: string,"id"?: string,"last_nudged_on"?: string | null,"names_only"?: boolean,"nudge_hour"?: number,"owner_id"?: string,"p256dh"?: string,"time_zone"?: string
                   }
                   Relationships: [
                     
@@ -235,14 +235,14 @@ isOneToOne: false
                   ]
                 },"sessions": {
                   Row: {
-                    "circle_id": string,"day": string,"id": string,"kind": string,"minutes": number
+                    "circle_id": string,"day": string,"id": string,"kind": string,"minutes": number,"starts_at": string | null,"title": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "circle_id": string,"day": string,"id"?: string,"kind": string,"minutes": number
+                    "circle_id": string,"day": string,"id"?: string,"kind": string,"minutes": number,"starts_at"?: string | null,"title"?: string | null
                   }
                   Update: {
-                    "circle_id"?: string,"day"?: string,"id"?: string,"kind"?: string,"minutes"?: number
+                    "circle_id"?: string,"day"?: string,"id"?: string,"kind"?: string,"minutes"?: number,"starts_at"?: string | null,"title"?: string | null
                   }
                   Relationships: [
                     {
@@ -378,11 +378,6 @@ isOneToOne: false
 "nudge_sent":
 { Args: { "p_local_day": string,"p_subscription_id": string }; Returns: undefined
                            },
-"nudges_due":
-{ Args: { "p_now"?: string }; Returns: {
-              "auth": string,"endpoint": string,"goal": string,"kind": string,"local_day": string,"p256dh": string,"subscription_id": string,"waiting": number
-            }[]
-                           },
 "opened_email_ready":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -394,8 +389,19 @@ isOneToOne: false
               "athlete_name": string,"email": string,"goal": string,"note_id": string,"opened_at": string,"reply_body": string,"reply_kind": string,"session_day": string,"session_kind": string,"share_token": string,"stop_token": string,"thanked": boolean
             }[]
                            },
+"prepare_day":
+{ Args: { "p_circle_id": string,"p_day": string }; Returns: undefined
+                           },
+"prepare_day_internal":
+{ Args: { "p_circle_id": string,"p_day": string }; Returns: undefined
+                           },
 "push_subscription_gone":
 { Args: { "p_subscription_id": string }; Returns: undefined
+                           },
+"pushes_due":
+{ Args: { "p_now"?: string }; Returns: {
+              "auth": string,"came_back": string,"circle_id": string,"endpoint": string,"goal": string,"kind": string,"local_day": string,"names": (string)[],"names_only": boolean,"p256dh": string,"subscription_id": string,"teaser": string,"title": string
+            }[]
                            },
 "record_circle_source":
 { Args: { "p_circle_id": string,"p_from_token"?: string,"p_source": string }; Returns: undefined
@@ -429,6 +435,12 @@ isOneToOne: false
                            },
 "screen_text":
 { Args: { "p_text": string }; Returns: string
+                           },
+"sender_of":
+{ Args: { "n": Omit<Database["public"]['Tables']["notes"]['Row'], Database["public"]['Tables']["notes"]['ComputedFields']> }; Returns: string
+                           },
+"set_push_prefs":
+{ Args: { "p_endpoint": string,"p_hour": number,"p_names_only": boolean }; Returns: undefined
                            },
 "set_session":
 { Args: { "p_circle_id": string,"p_day": string,"p_kind": string,"p_minutes": number }; Returns: string

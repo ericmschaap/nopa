@@ -304,13 +304,24 @@ describe('clean-up and measurement', () => {
   });
 });
 
-describe('morning nudge', () => {
-  const sub = (n) => ({ p_endpoint: `https://push.example.com/${n}-${crypto.randomUUID()}`, p_p256dh: 'BKey', p_auth: 'auth', p_time_zone: 'UTC' });
+describe('training-day push (#40)', () => {
+  const sub = (n, tz = 'UTC') => ({ p_endpoint: `https://push.example.com/${n}-${crypto.randomUUID()}`, p_p256dh: 'BKey', p_auth: 'auth', p_time_zone: tz });
   const utcToday = () => new Date().toISOString().slice(0, 10);
-  const at = (hour) => `${utcToday()}T${String(hour).padStart(2, '0')}:30:00Z`;
-  const due = async (hour) => (await admin('/rest/v1/rpc/nudges_due', { method: 'POST', body: { p_now: at(hour) } })).json;
+  const at = (hhmm) => `${utcToday()}T${hhmm}:00Z`;
+  const due = async (hhmm, endpoint) =>
+    (await admin('/rest/v1/rpc/pushes_due', { method: 'POST', body: { p_now: at(hhmm) } })).json.filter((r) => r.endpoint === endpoint);
+  const sentToday = (row) => admin('/rest/v1/rpc/nudge_sent', { method: 'POST', body: { p_subscription_id: row.subscription_id, p_local_day: row.local_day } });
+  const todaySession = async (circle, extra = {}) =>
+    (await admin('/rest/v1/sessions', { method: 'POST', body: { circle_id: circle.id, day: utcToday(), kind: 'long', minutes: 75, ...extra }, headers: { prefer: 'return=representation' } })).json[0];
+  async function athleteWithPush(n) {
+    const a = await newAthlete();
+    const circle = await seedCircle(a, { finish_date: '2030-01-01' });
+    const s = sub(n);
+    await rpc('save_push_subscription', s, { token: a.token });
+    return { a, circle, endpoint: s.p_endpoint };
+  }
 
-  test('R1: an athlete turns the nudge on; only they see it; anon cannot', async () => {
+  test('an athlete turns the push on; only they see it; anon and athletes cannot list what is due', async () => {
     const [a, b] = [await newAthlete(), await newAthlete()];
     const s = sub('a');
     assert.equal((await rpc('save_push_subscription', s, { token: a.token })).ok, true);
@@ -319,25 +330,93 @@ describe('morning nudge', () => {
     assert.equal((await api('/rest/v1/push_subscriptions?select=endpoint', { token: a.token })).json[0].endpoint, s.p_endpoint);
     assert.deepEqual((await api('/rest/v1/push_subscriptions?select=endpoint', { token: b.token })).json, []);
     assert.equal((await api('/rest/v1/push_subscriptions?select=p256dh', { token: a.token })).ok, false, 'keys stay server-side');
-    assert.equal((await rpc('nudges_due', {}, { token: a.token })).ok, false);
+    assert.equal((await rpc('pushes_due', {}, { token: a.token })).ok, false);
+    assert.equal((await rpc('prepare_day_internal', { p_circle_id: crypto.randomUUID(), p_day: utcToday() }, { token: a.token })).ok, false);
   });
 
-  test('R2: due in the morning of a training day with messages waiting, once a day', async () => {
-    const a = await newAthlete();
-    const circle = await seedCircle(a, { finish_date: '2030-01-01' });
-    const s = sub('b');
-    await rpc('save_push_subscription', s, { token: a.token });
-    const mineDue = async (hour) => (await due(hour)).filter((r) => r.endpoint === s.p_endpoint);
-    const today = await admin('/rest/v1/sessions', { method: 'POST', body: { circle_id: circle.id, day: utcToday(), kind: 'long', minutes: 75 }, headers: { prefer: 'return=representation' } });
-    assert.deepEqual(await mineDue(7), [], 'no messages yet');
-    await sendText(circle, 'Anna', 'Hi', { sessionId: today.json[0].id });
-    await sendText(circle, 'Ben', 'Any time');
-    assert.deepEqual(await mineDue(6), [], 'too early');
-    assert.deepEqual(await mineDue(13), [], 'too late');
-    const [row] = await mineDue(7);
-    assert.deepEqual([row.goal, row.kind, row.waiting, row.local_day], ['My first 10K', 'long', 2, utcToday()]);
-    await admin('/rest/v1/rpc/nudge_sent', { method: 'POST', body: { p_subscription_id: row.subscription_id, p_local_day: row.local_day } });
-    assert.deepEqual(await mineDue(8), [], 'once a day');
+  test('every training day, at the athlete\'s hour, even with no messages; once a day; never on a rest day', async () => {
+    const { a, circle, endpoint } = await athleteWithPush('b');
+    assert.deepEqual(await due('07:30', endpoint), [], 'rest day: nothing');
+    await todaySession(circle);
+    assert.deepEqual(await due('06:59', endpoint), [], 'before the hour');
+    const [row] = await due('07:00', endpoint);
+    assert.deepEqual([row.goal, row.kind, row.names, row.local_day], ['My first 10K', 'long', [], utcToday()], 'a training day with nothing yet still has its push');
+    assert.deepEqual(await due('21:00', endpoint), [], 'never in the evening');
+    await sentToday(row);
+    assert.deepEqual(await due('09:00', endpoint), [], 'never a second push in a day');
+    assert.equal((await rpc('set_push_prefs', { p_endpoint: endpoint, p_hour: 9, p_names_only: true }, { token: a.token })).ok, true);
+    assert.equal((await rpc('set_push_prefs', { p_endpoint: endpoint, p_hour: 24, p_names_only: true }, { token: a.token })).ok, false);
+    assert.equal((await rpc('set_push_prefs', { p_endpoint: endpoint, p_hour: 9, p_names_only: true }, { token: (await newAthlete()).token })).ok, false, 'only the owner');
+  });
+
+  test('the athlete picks the hour; with a start time the push comes 30 minutes before it', async () => {
+    const { a, circle, endpoint } = await athleteWithPush('c');
+    await rpc('set_push_prefs', { p_endpoint: endpoint, p_hour: 9, p_names_only: false }, { token: a.token });
+    await todaySession(circle);
+    assert.deepEqual(await due('08:59', endpoint), []);
+    assert.equal((await due('09:00', endpoint)).length, 1);
+    const { circle: c2, endpoint: e2 } = await athleteWithPush('d');
+    await todaySession(c2, { starts_at: '18:00', title: '6 x 800 m' });
+    assert.deepEqual(await due('09:00', e2), [], 'not at the hour when the session has a time');
+    assert.deepEqual(await due('17:29', e2), []);
+    const [row] = await due('17:30', e2);
+    assert.equal(row.title, '6 x 800 m');
+  });
+
+  test('one push carries the whole day: everyone with the athlete, the first words, names only when asked', async () => {
+    const { a, circle, endpoint } = await athleteWithPush('e');
+    const today = await todaySession(circle);
+    await sendText(circle, 'Anna', 'Go well, you have trained for this', { sessionId: today.id });
+    await sendText(circle, 'Ben', 'Proud of you', { sessionId: today.id });
+    await sendText(circle, 'Anna', 'Another one from Anna', { sessionId: today.id });
+    const later = await seedSession(circle, 3);
+    await sendText(circle, 'Chris', 'For later', { sessionId: later.id });
+    const [row] = await due('07:00', endpoint);
+    assert.deepEqual(row.names, ['Anna', 'Ben'], 'each person once, first to write first; later days stay closed');
+    assert.equal(row.teaser, 'Go well, you have trained for this');
+    assert.equal(row.names_only, false);
+    await rpc('set_push_prefs', { p_endpoint: endpoint, p_hour: 7, p_names_only: true }, { token: a.token });
+    assert.equal((await due('07:00', endpoint))[0].names_only, true);
+  });
+
+  test('"any training day" messages are given out one or two a day, one per person, in turn', async () => {
+    const { a, circle, endpoint } = await athleteWithPush('f');
+    await todaySession(circle);
+    for (const [who, words] of [['Anna', 'a1'], ['Anna', 'a2'], ['Anna', 'a3'], ['Ben', 'b1']]) await sendText(circle, who, words, { senderKey: who === 'Anna' ? 'a'.repeat(32) : 'b'.repeat(32) });
+    const [row] = await due('07:00', endpoint);
+    assert.deepEqual(row.names.sort(), ['Anna', 'Ben'], 'two today, from two people');
+    const given = (await admin(`/rest/v1/notes?circle_id=eq.${circle.id}&due_on=not.is.null&select=body`)).json.map((n) => n.body).sort();
+    assert.deepEqual(given, ['a1', 'b1']);
+    assert.equal((await rpc('prepare_day', { p_circle_id: circle.id, p_day: utcToday() }, { token: a.token })).ok, true);
+    assert.equal((await admin(`/rest/v1/notes?circle_id=eq.${circle.id}&due_on=not.is.null&select=id`)).json.length, 2, 'the same day again gives out nothing more');
+    assert.equal((await rpc('prepare_day', { p_circle_id: circle.id, p_day: utcToday() }, { token: (await newAthlete()).token })).ok, false, 'only the owner');
+    // The next training day: Ben has had his turn, so Anna's next one, and nothing more from Ben.
+    sql(`update public.notes set heard_at = now() where circle_id = '${circle.id}' and due_on is not null`);
+    const next = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+    await admin('/rest/v1/sessions', { method: 'POST', body: { circle_id: circle.id, day: next, kind: 'easy', minutes: 30 } });
+    sql(`select public.prepare_day_internal('${circle.id}', '${next}')`);
+    const second = (await admin(`/rest/v1/notes?circle_id=eq.${circle.id}&due_on=eq.${next}&select=body`)).json.map((n) => n.body);
+    assert.deepEqual(second, ['a2'], 'one left in the pool after this means one today');
+  });
+
+  test('a quiet training day brings back a message the athlete loved; nothing says the day was empty', async () => {
+    const { a, circle, endpoint } = await athleteWithPush('g');
+    const old = await sendText(circle, 'Mum', 'You can do hard things', { createdAt: '2026-11-01T08:00:00Z' });
+    sql(`update public.notes set heard_at = '2026-11-02', due_on = '2026-11-02', thanked_at = '2026-11-02' where id = '${old.id}'`);
+    await todaySession(circle);
+    const [row] = await due('07:00', endpoint);
+    assert.deepEqual([row.names, row.came_back], [[], 'Mum']);
+    assert.equal((await getNote(old.id)).resurfaced_on, utcToday());
+  });
+
+  test('hidden and held messages are never in the push', async () => {
+    const { a, circle, endpoint } = await athleteWithPush('h');
+    const today = await todaySession(circle);
+    const hidden = await sendText(circle, 'Anna', 'Hi', { sessionId: today.id });
+    await rpc('hide_note', { p_note_id: hidden.id }, { token: a.token });
+    await sendText(circle, 'Rob', 'see www.spam.xyz', { sessionId: today.id });
+    const [row] = await due('07:00', endpoint);
+    assert.deepEqual([row.names, row.teaser], [[], null]);
   });
 
   test('keys: the public key is readable by anyone, only the server stores a pair, the first pair stays', async () => {
@@ -352,15 +431,6 @@ describe('morning nudge', () => {
     assert.equal(key, before ?? 'pub-1');
     const [settings] = (await admin('/rest/v1/rpc/korda_cron_settings', { method: 'POST', body: {} })).json;
     assert.equal(settings.vapid_public, key);
-  });
-
-  test('R2: no nudge on a rest day', async () => {
-    const a = await newAthlete();
-    const circle = await seedCircle(a);
-    const s = sub('c');
-    await rpc('save_push_subscription', s, { token: a.token });
-    await sendText(circle, 'Anna');
-    assert.deepEqual((await due(7)).filter((r) => r.endpoint === s.p_endpoint), []);
   });
 });
 
@@ -714,7 +784,7 @@ describe('message-safety: the athlete stays in control', () => {
   const readNotes = async (a, circle) =>
     (await api(`/rest/v1/notes?circle_id=eq.${circle.id}&select=id,sender_name,hidden_at&order=created_at`, as(a))).json;
 
-  test('R1: the athlete hides a message and brings it back; it stops counting on the link and in the nudge while hidden', async () => {
+  test('R1: the athlete hides a message and brings it back; it stops counting on the link while hidden (and in the push, see #40)', async () => {
     const a = await newAthlete();
     const circle = await seedCircle(a);
     const s = await seedSession(circle, 1);
@@ -724,8 +794,6 @@ describe('message-safety: the athlete stays in control', () => {
     const [note] = await readNotes(a, circle);
     assert.notEqual(note.hidden_at, null, 'the athlete sees it is hidden');
     assert.equal((await plan(circle))[0].messages, 0);
-    const due = sql(`select count(*) from public.nudges_due(now() + interval '1 day') where goal = '${circle.name}'`);
-    assert.equal(due, '0', 'a hidden message does not make a morning nudge');
     assert.equal((await rpc('hide_note', { p_note_id: sent.id, p_hidden: false }, as(a))).ok, true);
     assert.equal((await readNotes(a, circle))[0].hidden_at, null);
     assert.equal((await plan(circle))[0].messages, 1);
@@ -1055,14 +1123,12 @@ describe('message-safety: simple rules hold a message for the athlete (R4)', () 
     assert.equal((await getNote(sent.id)).held_reason, 'words');
   });
 
-  test('R4: a held message still counts on the link (the sender learns nothing) but makes no nudge', async () => {
+  test('R4: a held message still counts on the link (the sender learns nothing); never in the push (see #40)', async () => {
     const a = await newAthlete();
     const circle = await seedCircle(a);
     const s = await seedSession(circle, 1);
     await sendText(circle, 'Anna', 'see www.spam.xyz', { sessionId: s.id });
     assert.equal((await plan(circle))[0].messages, 1);
-    const due = sql(`select count(*) from public.nudges_due(now() + interval '1 day') where goal = '${circle.name}'`);
-    assert.equal(due, '0');
   });
 
   test('R4: only the owner can let a held message through; nobody can read the word list', async () => {
