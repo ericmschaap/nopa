@@ -3,6 +3,7 @@
 import { test, describe, after } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
+import { SERVICE_ROLE_KEY } from './local.mjs';
 import { admin, api, day, getNote, makeWav, newAthlete, newSenderKey, newAudioPath, rpc, seedCircle, seedSession, sendNote, sendText, sendVoice, setOpened, sql, uploadAudio } from './helpers.mjs';
 
 describe('share-links: what a link reveals', () => {
@@ -72,39 +73,37 @@ describe('recording: sending a message with no account', () => {
     assert.match(r.json.message, /sender_name_required/);
   });
 
-  test('a voice message needs a real circle and an upload made with its link', async () => {
+  test('text only (#41): a new voice message is refused, and the link can no longer upload audio', async () => {
     const circle = await seedCircle(await newAthlete());
-    const other = await seedCircle(await newAthlete());
     const path = newAudioPath(circle);
-    await uploadAudio(path, makeWav());
-    const bad = await rpc('submit_message', { p_token: 'nope', p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 1000 });
+    assert.equal((await uploadAudio(path, makeWav())).ok, false, 'anon upload into the inbox is closed');
+    await uploadAudio(path, makeWav(), { key: SERVICE_ROLE_KEY });
+    const voice = await rpc('submit_message', { p_token: circle.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 1000 });
+    assert.match(voice.json.message, /text_only/);
+    const bad = await rpc('submit_message', { p_token: 'nope', p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_body: 'hi' });
     assert.match(bad.json.message, /circle_not_found/);
-    const noFile = await rpc('submit_message', { p_token: circle.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_audio_path: newAudioPath(circle), p_duration_ms: 1000 });
-    assert.match(noFile.json.message, /audio_not_found/);
-    const notTheirs = await rpc('submit_message', { p_token: other.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 1000 });
-    assert.match(notTheirs.json.message, /audio_not_found/);
-    const tooLong = await rpc('submit_message', { p_token: circle.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 120000 });
-    assert.equal(tooLong.ok, false);
-    const both = await rpc('submit_message', { p_token: circle.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Anna', p_audio_path: path, p_duration_ms: 1000, p_body: 'hi' });
-    assert.match(both.json.message, /voice_or_text/);
+    assert.equal((await api(`/storage/v1/object/notes/${path}`)).ok, false, 'anon cannot read audio');
   });
 
-  test('R5: uploads need a real link, only WAV, and anon cannot read them back', async () => {
+  test('text only (#41): 280 characters at most, counted without the spaces around it', async () => {
     const circle = await seedCircle(await newAthlete());
-    const path = newAudioPath(circle);
-    assert.equal((await uploadAudio(path, makeWav())).ok, true);
-    assert.equal((await uploadAudio(`inbox/${'0'.repeat(20)}/${crypto.randomUUID()}.wav`, makeWav())).ok, false, 'unknown link');
-    assert.equal((await uploadAudio(`inbox/${crypto.randomUUID()}.wav`, makeWav())).ok, false, 'no link');
-    assert.equal((await uploadAudio('elsewhere/x.wav', makeWav())).ok, false);
-    assert.equal((await uploadAudio(newAudioPath(circle), makeWav(), { headers: { 'content-type': 'video/mp4' } })).ok, false);
-    assert.equal((await api(`/storage/v1/object/notes/${path}`)).ok, false);
-    assert.equal((await uploadAudio(path, makeWav(), { headers: { 'x-upsert': 'true' } })).ok, false);
+    const ok = await sendText(circle, 'Ben', `  ${'x'.repeat(280)}  `);
+    assert.equal((await getNote(ok.id)).body.length, 280);
+    const long = await rpc('submit_message', { p_token: circle.share_token, p_sender_key: newSenderKey(), p_sender_name: 'Ben', p_body: 'x'.repeat(281) });
+    assert.match(long.json.message, /message_too_long/);
+    const direct = await admin('/rest/v1/notes', { method: 'POST', body: { circle_id: circle.id, sender_name: 'Ben', kind: 'text', body: 'y'.repeat(281) } });
+    assert.equal(direct.ok, false, 'the table refuses it too');
   });
 
-  test('R5: at most 20 uploads an hour per link', async () => {
-    const circle = await seedCircle(await newAthlete());
-    for (let i = 0; i < 20; i++) assert.equal((await uploadAudio(newAudioPath(circle), makeWav(0.1))).ok, true, `upload ${i + 1}`);
-    assert.equal((await uploadAudio(newAudioPath(circle), makeWav(0.1))).ok, false);
+  test('text only (#41): an older voice message still plays for the athlete and can be opened', async () => {
+    const a = await newAthlete();
+    const circle = await seedCircle(a);
+    const sent = await sendVoice(circle, 'Anna');
+    const note = await getNote(sent.id);
+    assert.equal(note.kind, 'voice');
+    const url = await api(`/storage/v1/object/sign/notes/${note.audio_path}`, { method: 'POST', body: { expiresIn: 60 }, token: a.token });
+    assert.equal(url.ok, true, 'the athlete can still get a link to the audio');
+    assert.equal((await rpc('mark_note_heard', { p_note_id: sent.id }, { token: a.token })).ok, true);
   });
 
   test('R8: at most 30 messages an hour per circle', async () => {
@@ -267,11 +266,10 @@ describe('clean-up and measurement', () => {
     await rpc('log_link_opened', { p_token: circle.share_token });
     await rpc('log_link_opened', { p_token: 'nope' });
     const sent = await sendText(circle, 'Anna', 'secret words');
-    await sendVoice(circle, 'Ben');
     await rpc('mark_note_heard', { p_note_id: sent.id }, { token: a.token });
     await rpc('remove_my_message', { p_delete_token: sent.delete_token });
     const events = (await admin(`/rest/v1/events?circle_id=eq.${circle.id}&order=id`)).json;
-    assert.deepEqual(events.map((e) => e.kind), ['circle_created', 'link_opened', 'message_sent_text', 'message_sent_voice', 'message_opened', 'message_removed']);
+    assert.deepEqual(events.map((e) => e.kind), ['circle_created', 'link_opened', 'message_sent_text', 'message_opened', 'message_removed']);
     assert.deepEqual(Object.keys(events[0]).sort(), ['circle_id', 'created_at', 'from_circle_id', 'id', 'kind', 'source']);
     for (const token of [undefined, a.token]) {
       const r = await api('/rest/v1/events?select=*', { token });
@@ -294,7 +292,7 @@ describe('clean-up and measurement', () => {
   test('uploads never attached to a message are purged after a day', async () => {
     const circle = await seedCircle(await newAthlete());
     const path = newAudioPath(circle);
-    await uploadAudio(path, makeWav());
+    await uploadAudio(path, makeWav(), { key: SERVICE_ROLE_KEY });
     const purge = async () => (await admin('/rest/v1/rpc/audio_to_purge', { method: 'POST', body: {} })).json.map((r) => r.path);
     assert.ok(!(await purge()).includes(path));
     sql(`update storage.objects set created_at = now() - interval '2 days' where name = '${path}'`);

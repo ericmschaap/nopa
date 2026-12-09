@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nopa</title>
-<meta name="description" content="Be there for someone on their training days: leave a few words or a short voice message, and they open it that morning.">
+<meta name="description" content="Be there for someone on their training days: leave a few words, and they read them that morning.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Nopa">
 <meta property="og:title" content="Be there on their training days">
-<meta property="og:description" content="Leave a few words or a short voice message for someone working towards a goal. They open it on the morning of a training day.">
+<meta property="og:description" content="Leave a few words for someone working towards a goal. They read them on the morning of a training day.">
 <meta name="twitter:card" content="summary">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,800&display=swap">
@@ -184,13 +184,14 @@
       <h1 id="n-for"></h1>
       <p class="soft" id="n-hint"></p>
     </div>
-    <div class="modes" role="group" aria-label="Write or say it">
+    <!-- Voice is parked until it can be screened (#41); the recorder below stays for later. -->
+    <div class="modes" role="group" aria-label="Write or say it" hidden>
       <button class="btn" id="n-mode-text" aria-pressed="true">Write</button>
       <button class="btn" id="n-mode-voice" aria-pressed="false">Say it</button>
     </div>
     <div class="group" id="n-text">
-      <label for="n-body">Your message</label>
-      <textarea id="n-body" maxlength="1000" placeholder="A few words for the day…"></textarea>
+      <label for="n-body">Your message, up to 280 characters</label>
+      <textarea id="n-body" maxlength="280" placeholder="A few words for the day…"></textarea>
       <p class="count" id="n-count"></p>
     </div>
     <div class="group" id="n-record" hidden>

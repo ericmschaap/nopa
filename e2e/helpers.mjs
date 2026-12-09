@@ -1,6 +1,6 @@
 // Small helpers for talking to the local Supabase stack with plain fetch.
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { ANON_KEY, SERVICE_ROLE_KEY, SUPABASE_URL } from './local.mjs';
 
 /** Call the API as a role. `token` defaults to the key itself (anon or service role). */
@@ -69,17 +69,24 @@ export function uploadAudio(path, bytes, opts = {}) {
   });
 }
 
-/** Do what the supporter page does for a voice message: upload, then submit. Returns { id, delete_token }. */
+/** An older voice message, from before messages became text only (#41): the audio and the
+ *  row go straight in as service role, as they would have been stored then. Returns { id, delete_token }. */
 export async function sendVoice(circle, senderName = 'Anna', { seconds = 1, createdAt, sessionId = null, senderKey = newSenderKey() } = {}) {
   const path = newAudioPath(circle);
-  const up = await uploadAudio(path, makeWav(seconds));
+  const up = await api(`/storage/v1/object/notes/${path}`, { key: SERVICE_ROLE_KEY, method: 'POST', body: makeWav(seconds), headers: { 'content-type': 'audio/wav' } });
   if (!up.ok) throw new Error(`upload failed: ${JSON.stringify(up.json)}`);
-  const r = await rpc('submit_message', {
-    p_token: circle.share_token, p_sender_name: senderName, p_sender_key: senderKey, p_audio_path: path, p_duration_ms: Math.round(seconds * 1000), p_session_id: sessionId,
+  const deleteToken = randomUUID().replaceAll('-', '') + randomUUID().replaceAll('-', '');
+  const hex = (s) => '\\x' + createHash('sha256').update(s).digest('hex');
+  const r = await admin('/rest/v1/notes', {
+    method: 'POST',
+    headers: { prefer: 'return=representation' },
+    body: {
+      circle_id: circle.id, sender_name: senderName.trim(), kind: 'voice', audio_path: path, duration_ms: Math.round(seconds * 1000),
+      session_id: sessionId, delete_token_hash: hex(deleteToken), sender_key_hash: hex(senderKey), ...(createdAt ? { created_at: createdAt } : {}),
+    },
   });
-  if (!r.ok) throw new Error(`submit_message failed: ${JSON.stringify(r.json)}`);
-  if (createdAt) await admin(`/rest/v1/notes?id=eq.${r.json[0].id}`, { method: 'PATCH', body: { created_at: createdAt } });
-  return r.json[0];
+  if (!r.ok) throw new Error(`voice seed failed: ${JSON.stringify(r.json)}`);
+  return { id: r.json[0].id, delete_token: deleteToken };
 }
 
 /** A written message. Returns { id, delete_token }. */

@@ -7,7 +7,7 @@
   var SAMPLE_RATE = 22050;      // stored messages are mono 16-bit WAV at this rate
   var MAX_SECONDS = 60;
   var WEEKS = 5;
-  var MAX_CHARS = 1000;
+  var MAX_CHARS = 280;           // text only for now (#41)
   var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   var DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
   var TITLES = { easy: 'an easy one', hard: 'a hard one', long: 'a long one' };
@@ -193,7 +193,7 @@
     $('p-name').textContent = circle.name;
     $('p-date').textContent = fmtDate(circle.finish_date);
     document.title = circle.name + ' – Nopa';
-    $('p-why').textContent = 'Leave ' + who() + ' a few words or a short voice message for one of the training days. ' +
+    $('p-why').textContent = 'Leave ' + who() + ' a few words for one of the training days. ' +
       who() + ' opens them on the morning of that day.';
     drawTogether();
     drawMine();
@@ -324,7 +324,7 @@
   }
   function countChars() {
     var left = MAX_CHARS - $('n-body').value.length;
-    $('n-count').textContent = left < 200 ? left + ' characters left' : '';
+    $('n-count').textContent = left <= 60 ? (left === 1 ? '1 character left' : left + ' characters left') : '';
   }
   function resetRecord() {
     $('n-timer').hidden = true; $('n-rec').textContent = 'Record'; $('n-rec').className = 'btn main'; $('n-rec').disabled = false;
@@ -428,6 +428,8 @@
         ? 'A lot of messages have arrived for ' + who() + ' just now. Please try again a little later.'
         : /sender_removed/.test(why)
         ? 'This circle is not taking messages from this browser.'
+        : /message_too_long/.test(why)
+        ? 'That is a little long. Keep it to 280 characters.'
         : "Your message didn't go through. Check your connection and try again.");
     }).then(function () {
       $('n-send').disabled = false; $('n-redo').disabled = false; $('n-send').textContent = 'Send';
