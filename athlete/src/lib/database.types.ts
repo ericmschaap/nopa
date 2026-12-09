@@ -191,6 +191,46 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"photos_to_delete": {
+                  Row: {
+                    "path": string,"queued_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "path": string,"queued_at"?: string
+                  }
+                  Update: {
+                    "path"?: string,"queued_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"posts": {
+                  Row: {
+                    "circle_id": string,"created_at": string,"hidden_at": string | null,"id": string,"line": string | null,"photo_path": string | null,"session_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "circle_id": string,"created_at"?: string,"hidden_at"?: string | null,"id"?: string,"line"?: string | null,"photo_path"?: string | null,"session_id": string
+                  }
+                  Update: {
+                    "circle_id"?: string,"created_at"?: string,"hidden_at"?: string | null,"id"?: string,"line"?: string | null,"photo_path"?: string | null,"session_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "posts_circle_id_fkey"
+      columns: ["circle_id"]
+isOneToOne: false
+      referencedRelation: "circles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "posts_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: true
+      referencedRelation: "sessions"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"push_subscriptions": {
                   Row: {
                     "auth": string,"created_at": string,"endpoint": string,"id": string,"last_nudged_on": string | null,"names_only": boolean,"nudge_hour": number,"owner_id": string,"p256dh": string,"time_zone": string
@@ -235,14 +275,14 @@ isOneToOne: false
                   ]
                 },"sessions": {
                   Row: {
-                    "circle_id": string,"day": string,"done_at": string | null,"id": string,"kind": string,"minutes": number,"starts_at": string | null,"title": string | null
+                    "circle_id": string,"day": string,"done_at": string | null,"id": string,"kind": string,"minutes": number,"not_today_at": string | null,"starts_at": string | null,"title": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "circle_id": string,"day": string,"done_at"?: string | null,"id"?: string,"kind": string,"minutes": number,"starts_at"?: string | null,"title"?: string | null
+                    "circle_id": string,"day": string,"done_at"?: string | null,"id"?: string,"kind": string,"minutes": number,"not_today_at"?: string | null,"starts_at"?: string | null,"title"?: string | null
                   }
                   Update: {
-                    "circle_id"?: string,"day"?: string,"done_at"?: string | null,"id"?: string,"kind"?: string,"minutes"?: number,"starts_at"?: string | null,"title"?: string | null
+                    "circle_id"?: string,"day"?: string,"done_at"?: string | null,"id"?: string,"kind"?: string,"minutes"?: number,"not_today_at"?: string | null,"starts_at"?: string | null,"title"?: string | null
                   }
                   Relationships: [
                     {
@@ -368,8 +408,14 @@ isOneToOne: false
               "created_at": string,"delete_token": string,"email_asked": boolean,"opened_at": string,"reply_body": string,"reply_duration_ms": number,"reply_kind": string,"thanked_at": string
             }[]
                            },
+"my_session_backers":
+{ Args: { "p_session_id": string }; Returns: (string)[]
+                           },
 "new_share_token":
 { Args: { "p_circle_id": string }; Returns: string
+                           },
+"not_today":
+{ Args: { "p_not_today"?: boolean,"p_session_id": string }; Returns: undefined
                            },
 "nudge_sent":
 { Args: { "p_local_day": string,"p_subscription_id": string }; Returns: undefined
@@ -384,6 +430,17 @@ isOneToOne: false
 { Args: { "p_now"?: string }; Returns: {
               "athlete_name": string,"email": string,"goal": string,"note_id": string,"opened_at": string,"reply_body": string,"reply_kind": string,"session_day": string,"session_kind": string,"share_token": string,"stop_token": string,"thanked": boolean
             }[]
+                           },
+"photos_purged":
+{ Args: { "p_paths": (string)[] }; Returns: undefined
+                           },
+"photos_to_purge":
+{ Args: { "p_limit"?: number }; Returns: {
+              "path": string
+            }[]
+                           },
+"post_session":
+{ Args: { "p_line"?: string,"p_photo_path"?: string,"p_session_id": string }; Returns: (string)[]
                            },
 "prepare_day":
 { Args: { "p_circle_id": string,"p_day": string }; Returns: undefined
@@ -411,6 +468,9 @@ isOneToOne: false
 "remove_note":
 { Args: { "p_note_id": string }; Returns: undefined
                            },
+"remove_post":
+{ Args: { "p_session_id": string }; Returns: undefined
+                           },
 "remove_reply":
 { Args: { "p_note_id": string }; Returns: undefined
                            },
@@ -434,6 +494,9 @@ isOneToOne: false
                            },
 "sender_of":
 { Args: { "n": Omit<Database["public"]['Tables']["notes"]['Row'], Database["public"]['Tables']["notes"]['ComputedFields']> }; Returns: string
+                           },
+"session_backers":
+{ Args: { "p_session_id": string }; Returns: (string)[]
                            },
 "set_circle_words":
 { Args: { "p_circle_id": string,"p_show_titles": boolean,"p_sport": string,"p_words": Json }; Returns: Json

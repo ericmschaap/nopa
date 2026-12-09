@@ -2,7 +2,7 @@
 // through the athlete app's web build.
 import { expect, test } from '@playwright/test';
 import { ATHLETE_URL, SUPPORTER_URL } from './local.mjs';
-import { admin, day } from './helpers.mjs';
+import { admin, day, sendText } from './helpers.mjs';
 import { athleteWithCircle, createCircle, freeDayOffset, pickDay } from './ui.mjs';
 
 test('circles R2: a fresh install lands in the app with no login', async ({ page }) => {
@@ -105,6 +105,51 @@ test('#43: the sport sets the session words, and the athlete can rename them', a
   await expect(page.getByTestId('today')).toContainText('Today, a Sunday long run');
   const [row] = (await admin(`/rest/v1/circles?id=eq.${circle.id}&select=sport,session_words`)).json;
   expect(row).toEqual({ sport: 'run', session_words: { big: 'Sunday long run' } });
+});
+
+test('#42: How did it go? A photo and a line, with who backed the session', async ({ page }) => {
+  const { circle, sessions } = await athleteWithCircle(page, { plan: [[0, 'hard', 45]] });
+  await sendText(circle, 'Anna', 'Go well!', { sessionId: sessions[0].id });
+  await sendText(circle, 'Ben', 'You have this.', { sessionId: sessions[0].id });
+  await page.getByRole('button', { name: 'look for new messages' }).click();
+  await page.getByTestId('how-did-it-go').click();
+  await expect(page.getByTestId('post-send')).toBeDisabled();
+  const png = await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 2400; c.height = 1800;
+    const g = c.getContext('2d'); g.fillStyle = '#D2553A'; g.fillRect(0, 0, 2400, 1800);
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  await page.getByTestId('photo-input').setInputFiles({ name: 'run.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  await expect(page.getByTestId('photo-preview')).toBeVisible();
+  await page.getByLabel(/A line, if you like/).fill('Legs gone, head good.');
+  await page.getByTestId('post-send').click();
+  await expect(page.getByTestId('post-line')).toHaveText('Legs gone, head good.');
+  await expect(page.getByTestId('post-backers')).toHaveText('Anna and Ben were with Sam today');
+  await expect(page.getByTestId('post-photo')).toBeVisible();
+  const [post] = (await admin(`/rest/v1/posts?circle_id=eq.${circle.id}`)).json;
+  expect(post.photo_path).toMatch(new RegExp(`^${circle.id}/[0-9a-f-]{36}\\.jpg$`));
+  const photo = await admin(`/storage/v1/object/photos/${post.photo_path}`);
+  expect(photo.ok).toBe(true);
+  expect((await admin(`/rest/v1/sessions?id=eq.${sessions[0].id}&select=done_at`)).json[0].done_at).toBeTruthy();
+
+  await page.getByRole('button', { name: 'take this post down' }).click();
+  await expect(page.getByTestId('how-did-it-go')).toBeVisible();
+  expect((await admin(`/rest/v1/posts?circle_id=eq.${circle.id}`)).json).toHaveLength(0);
+});
+
+test('#42: a line alone is fine; Not today tells no one; a late post from a past day', async ({ page }) => {
+  const { circle, sessions } = await athleteWithCircle(page, { plan: [[-1, 'light', 30], [0, 'big', 90]] });
+  await page.getByTestId('not-today').click();
+  await expect(page.getByTestId('not-today-set')).toContainText('Not today');
+  expect((await admin(`/rest/v1/sessions?id=eq.${sessions[1].id}&select=not_today_at`)).json[0].not_today_at).toBeTruthy();
+
+  await pickDay(page, -1);
+  await page.getByTestId('day-detail').getByTestId('how-did-it-go').click();
+  await page.getByLabel(/A line, if you like/).fill('Pool. No photos allowed.');
+  await page.getByTestId('post-send').click();
+  await expect(page.getByTestId('day-detail').getByTestId('post-line')).toHaveText('Pool. No photos allowed.');
+  const [post] = (await admin(`/rest/v1/posts?circle_id=eq.${circle.id}`)).json;
+  expect(post).toMatchObject({ session_id: sessions[0].id, photo_path: null });
 });
 
 test('plan R1: the usual week can be changed later', async ({ page }) => {

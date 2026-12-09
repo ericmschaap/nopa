@@ -343,6 +343,107 @@ describe('trail and session words (#43)', () => {
   });
 });
 
+describe('how did it go (#42)', () => {
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9]);
+  const upload = (path, token, type = 'image/jpeg') =>
+    api(`/storage/v1/object/photos/${path}`, { method: 'POST', token, body: jpeg, headers: { 'content-type': type } });
+  const download = (path, token) => api(`/storage/v1/object/authenticated/photos/${path}`, { token });
+  const posts = (token, circle) => api(`/rest/v1/posts?circle_id=eq.${circle.id}&select=*`, { token });
+
+  test('the athlete posts a photo and a line; the session is done; only they read it', async () => {
+    const a = await newAthlete();
+    const circle = await seedCircle(a);
+    const s = await seedSession(circle, 0, 'hard', 45);
+    const path = `${circle.id}/${randomUUID()}.jpg`;
+    assert.equal((await upload(path, a.token)).ok, true);
+    const r = await rpc('post_session', { p_session_id: s.id, p_photo_path: path, p_line: ' Legs gone, head good. ' }, { token: a.token });
+    assert.equal(r.ok, true, JSON.stringify(r.json));
+    const [post] = (await posts(a.token, circle)).json;
+    assert.equal(post.line, 'Legs gone, head good.');
+    assert.equal(post.photo_path, path);
+    assert.ok((await admin(`/rest/v1/sessions?id=eq.${s.id}&select=done_at`)).json[0].done_at, 'the step is lit');
+    assert.equal((await download(path, a.token)).ok, true);
+
+    const b = await newAthlete();
+    assert.deepEqual((await posts(b.token, circle)).json, [], 'another athlete reads nothing');
+    assert.equal((await download(path, b.token)).ok, false, 'nor the photo');
+    assert.equal((await api(`/rest/v1/posts?circle_id=eq.${circle.id}`)).json.length ?? 0, 0, 'anon reads nothing');
+    assert.equal((await rpc('post_session', { p_session_id: s.id, p_line: 'mine now' }, { token: b.token })).ok, false, 'nobody else posts');
+    assert.equal((await api('/rest/v1/posts', { method: 'POST', token: a.token, body: { circle_id: circle.id, session_id: s.id, line: 'x' } })).ok, false, 'only through post_session');
+  });
+
+  test('a line alone is fine; nothing at all, a stranger\'s photo or a long line is refused', async () => {
+    const a = await newAthlete();
+    const circle = await seedCircle(a);
+    const s = await seedSession(circle, 0);
+    assert.equal((await rpc('post_session', { p_session_id: s.id }, { token: a.token })).json.message, 'photo_or_line');
+    assert.equal((await rpc('post_session', { p_session_id: s.id, p_line: '   ' }, { token: a.token })).json.message, 'photo_or_line');
+    assert.equal((await rpc('post_session', { p_session_id: s.id, p_line: 'x'.repeat(281) }, { token: a.token })).ok, false);
+    const other = await seedCircle(await newAthlete());
+    const theirs = `${other.id}/${randomUUID()}.jpg`;
+    assert.equal((await upload(theirs, a.token)).ok, false, 'no uploads into someone else\'s circle');
+    assert.equal((await upload(`${circle.id}/${randomUUID()}.png`, a.token, 'image/png')).ok, false, 'jpeg or webp only');
+    assert.equal((await rpc('post_session', { p_session_id: s.id, p_photo_path: `${circle.id}/${randomUUID()}.jpg` }, { token: a.token })).json.message, 'photo_not_found');
+    assert.equal((await rpc('post_session', { p_session_id: s.id, p_line: 'Pool, no photos allowed.' }, { token: a.token })).ok, true);
+  });
+
+  test('the post names who backed the session, each once, and never who was not there', async () => {
+    const a = await newAthlete();
+    const circle = await seedCircle(a);
+    const s = await seedSession(circle, 0, 'big', 90);
+    await sendText(circle, 'Anna', 'Go!', { sessionId: s.id });
+    await sendText(circle, 'Ben', 'You have this.', { sessionId: s.id });
+    await sendText(circle, 'Anna', 'And again!', { sessionId: s.id });
+    const hiddenOne = await sendText(circle, 'Cleo', 'Hidden', { sessionId: s.id });
+    await admin(`/rest/v1/notes?id=eq.${hiddenOne.id}`, { method: 'PATCH', body: { hidden_at: new Date().toISOString() } });
+    const anyDay = await sendText(circle, 'Dan', 'Any day');
+    await admin(`/rest/v1/notes?id=eq.${anyDay.id}`, { method: 'PATCH', body: { due_on: day(0) } });
+    await sendText(circle, 'Eve', 'Another day', { sessionId: (await seedSession(circle, 2)).id });
+    const r = await rpc('post_session', { p_session_id: s.id, p_line: 'Done and dusted.' }, { token: a.token });
+    assert.deepEqual(r.json, ['Anna', 'Ben', 'Dan']);
+    assert.deepEqual((await rpc('my_session_backers', { p_session_id: s.id }, { token: a.token })).json, ['Anna', 'Ben', 'Dan']);
+    assert.equal((await rpc('my_session_backers', { p_session_id: s.id }, { token: (await newAthlete()).token })).ok, false);
+    assert.equal((await rpc('session_backers', { p_session_id: s.id }, { token: a.token })).ok, false, 'the inner function is closed');
+  });
+
+  test('"Not today" is one tap, owner only, and a post afterwards clears it', async () => {
+    const a = await newAthlete();
+    const circle = await seedCircle(a);
+    const s = await seedSession(circle, 0);
+    assert.equal((await rpc('not_today', { p_session_id: s.id }, { token: (await newAthlete()).token })).ok, false);
+    assert.equal((await rpc('not_today', { p_session_id: s.id }, { token: a.token })).ok, true);
+    const read = async () => (await api(`/rest/v1/sessions?id=eq.${s.id}&select=not_today_at,done_at`, { token: a.token })).json[0];
+    assert.ok((await read()).not_today_at);
+    await rpc('post_session', { p_session_id: s.id, p_line: 'Went later after all.' }, { token: a.token });
+    const after = await read();
+    assert.equal(after.not_today_at, null);
+    assert.ok(after.done_at);
+    assert.equal((await rpc('not_today', { p_session_id: s.id }, { token: a.token })).ok, false, 'a done session is not "not today"');
+  });
+
+  test('taking a post down darkens the step and queues its photo; so does deleting the circle', async () => {
+    const a = await newAthlete();
+    const circle = await seedCircle(a);
+    const [s1, s2] = [await seedSession(circle, 0), await seedSession(circle, -1)];
+    const [p1, p2] = [`${circle.id}/${randomUUID()}.jpg`, `${circle.id}/${randomUUID()}.jpg`];
+    await upload(p1, a.token);
+    await upload(p2, a.token);
+    await rpc('post_session', { p_session_id: s1.id, p_photo_path: p1 }, { token: a.token });
+    await rpc('post_session', { p_session_id: s2.id, p_photo_path: p2, p_line: 'Late, but here.' }, { token: a.token });
+    const purge = async () => (await admin('/rest/v1/rpc/photos_to_purge', { method: 'POST', body: {} })).json.map((r) => r.path);
+    assert.ok(!(await purge()).includes(p1));
+    assert.equal((await rpc('remove_post', { p_session_id: s1.id }, { token: (await newAthlete()).token })).ok, false);
+    assert.equal((await rpc('remove_post', { p_session_id: s1.id }, { token: a.token })).ok, true);
+    assert.equal((await admin(`/rest/v1/sessions?id=eq.${s1.id}&select=done_at`)).json[0].done_at, null);
+    assert.ok((await purge()).includes(p1));
+    assert.equal((await rpc('delete_circle', { p_circle_id: circle.id }, { token: a.token })).ok, true);
+    assert.ok((await purge()).includes(p2));
+    assert.equal((await api('/rest/v1/rpc/photos_to_purge', { method: 'POST', token: a.token, body: {} })).ok, false, 'server only');
+    await admin('/rest/v1/rpc/photos_purged', { method: 'POST', body: { p_paths: [p1, p2] } });
+    assert.ok(!(await purge()).includes(p1));
+  });
+});
+
 describe('training-day push (#40)', () => {
   const sub = (n, tz = 'UTC') => ({ p_endpoint: `https://push.example.com/${n}-${crypto.randomUUID()}`, p_p256dh: 'BKey', p_auth: 'auth', p_time_zone: tz });
   const utcToday = () => new Date().toISOString().slice(0, 10);

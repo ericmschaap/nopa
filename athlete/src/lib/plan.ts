@@ -10,6 +10,8 @@ export type PlanSession = {
   starts_at?: string | null; title?: string | null;
   /** When the athlete said how it went (#42); lights the step on the trail. */
   done_at?: string | null;
+  /** The athlete tapped "Not today" (#42). Tells no one. */
+  not_today_at?: string | null;
 };
 export type PlanNote = {
   id: string; session_id: string | null; sender_name: string; created_at: string; heard_at: string | null;

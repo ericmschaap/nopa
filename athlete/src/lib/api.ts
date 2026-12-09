@@ -89,7 +89,7 @@ export async function createCircle(who: string, name: string, finishDate: string
 
 /** The circle's training sessions, earliest first. */
 export async function listSessions(circleId: string): Promise<PlanSession[]> {
-  const { data, error } = await supabase.from('sessions').select('id, day, kind, minutes, starts_at, title, done_at').eq('circle_id', circleId).order('day');
+  const { data, error } = await supabase.from('sessions').select('id, day, kind, minutes, starts_at, title, done_at, not_today_at').eq('circle_id', circleId).order('day');
   if (error) throw error;
   return data as PlanSession[];
 }
@@ -279,4 +279,52 @@ export async function replyWithVoice(circleId: string, noteId: string, wav: Blob
 export async function removeReply(noteId: string): Promise<void> {
   const { error } = await supabase.rpc('remove_reply', { p_note_id: noteId });
   if (error) throw error;
+}
+
+// ----- How did it go? (#42) -----
+
+export type PostRow = { id: string; session_id: string; photo_path: string | null; line: string | null; created_at: string };
+
+export async function listPosts(circleId: string): Promise<PostRow[]> {
+  const { data, error } = await supabase.from('posts').select('id, session_id, photo_path, line, created_at').eq('circle_id', circleId).order('created_at');
+  if (error) throw error;
+  return data as PostRow[];
+}
+
+/** A photo already shrunk in the phone (photo.ts), into the circle's private folder. Returns its path. */
+export async function uploadPhoto(circleId: string, photo: Blob): Promise<string> {
+  const path = `${circleId}/${crypto.randomUUID()}.jpg`;
+  const { error } = await supabase.storage.from('photos').upload(path, photo, { contentType: 'image/jpeg', upsert: false });
+  if (error) throw error;
+  return path;
+}
+
+/** Post how it went: a photo, a line, or both. Returns the first names of who backed it. */
+export async function postSession(sessionId: string, photoPath: string | null, line: string | null): Promise<string[]> {
+  const { data, error } = await supabase.rpc('post_session', { p_session_id: sessionId, p_photo_path: photoPath ?? undefined, p_line: line ?? undefined });
+  if (error) throw error;
+  return (data as string[] | null) ?? [];
+}
+
+export async function sessionBackers(sessionId: string): Promise<string[]> {
+  const { data, error } = await supabase.rpc('my_session_backers', { p_session_id: sessionId });
+  if (error) throw error;
+  return (data as string[] | null) ?? [];
+}
+
+export async function notToday(sessionId: string, on = true): Promise<void> {
+  const { error } = await supabase.rpc('not_today', { p_session_id: sessionId, p_not_today: on });
+  if (error) throw error;
+}
+
+export async function removePost(sessionId: string): Promise<void> {
+  const { error } = await supabase.rpc('remove_post', { p_session_id: sessionId });
+  if (error) throw error;
+}
+
+/** A link to a post's photo that stops working after an hour. */
+export async function photoUrl(path: string): Promise<string | null> {
+  const { data, error } = await supabase.storage.from('photos').createSignedUrl(path, 3600);
+  if (error) return null;
+  return data.signedUrl;
 }

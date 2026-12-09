@@ -1,5 +1,6 @@
 // korda-cron: called every 15 minutes by pg_cron (see migration 20261130001000).
-//   1. Purge audio of removed messages and uploads never attached to a message.
+//   1. Purge audio of removed messages and uploads never attached to a message, and photos of
+//      removed posts and deleted circles (#42).
 //   2. Send the one push of each training day (#40): who is with the athlete today.
 //   3. Email senders who asked to hear when their message was opened (once a sending address
 //      exists: Vault korda_resend_key and korda_mail_from, see change 013).
@@ -25,6 +26,18 @@ async function purgeAudio(): Promise<number> {
   const { error: removeError } = await db.storage.from('notes').remove(paths);
   if (removeError) throw removeError;
   const { error: doneError } = await db.rpc('audio_purged', { p_paths: paths });
+  if (doneError) throw doneError;
+  return paths.length;
+}
+
+async function purgePhotos(): Promise<number> {
+  const { data, error } = await db.rpc('photos_to_purge', { p_limit: 500 });
+  if (error) throw error;
+  const paths = (data as { path: string }[]).map((r) => r.path);
+  if (!paths.length) return 0;
+  const { error: removeError } = await db.storage.from('photos').remove(paths);
+  if (removeError) throw removeError;
+  const { error: doneError } = await db.rpc('photos_purged', { p_paths: paths });
   if (doneError) throw doneError;
   return paths.length;
 }
@@ -121,6 +134,7 @@ Deno.serve(async (req) => {
   if (!s.cron_secret || req.headers.get('x-korda-cron') !== s.cron_secret) return new Response('forbidden', { status: 403 });
   const result: Record<string, number | string> = {};
   try { result.purged = await purgeAudio(); } catch (e) { result.purgeError = (e as Error).message; }
+  try { result.photosPurged = await purgePhotos(); } catch (e) { result.photoPurgeError = (e as Error).message; }
   try { result.pushed = await sendPushes(s); } catch (e) { result.pushError = (e as Error).message; }
   try { result.emailed = await sendOpenedEmails(); } catch (e) { result.emailError = (e as Error).message; }
   return Response.json(result);

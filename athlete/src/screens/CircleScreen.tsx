@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Share, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import {
-  deleteCircle, hideNote, letBackIn, listNotes, prepareDay, type PushPrefs, listRemovedSenders, listReplies, listSessions, newShareToken, removeNote,
+  deleteCircle, hideNote, letBackIn, listNotes, listPosts, type PostRow, prepareDay, type PushPrefs, listRemovedSenders, listReplies, listSessions, newShareToken, removeNote,
   releaseNote, removeSender, removeSession, setCircleWords, type NoteRow, type RemovedSender, type ReplyRow,
 } from '../lib/api';
 import { config } from '../lib/config';
@@ -18,6 +18,7 @@ import { SPORTS, sessionName, withArticle, wordsFor, type Sport } from '../lib/w
 import { Body, Button, Field, Moment, Oops, Panel, Row, Rule, Title } from '../ui/kit';
 import { CircleRow } from '../ui/Avatar';
 import { Held, KeptOut } from '../ui/KeptOut';
+import { HowDidItGo } from '../ui/HowDidItGo';
 import { Messages } from '../ui/Messages';
 import { Trail } from '../ui/Trail';
 import { fonts, useTheme } from '../ui/theme';
@@ -55,6 +56,7 @@ export function CircleScreen(props: {
   const [allNotes, setNotes] = useState<NoteRow[]>([]);
   const [removed, setRemoved] = useState<RemovedSender[]>([]);
   const [replies, setReplies] = useState<Record<string, ReplyRow>>({});
+  const [posts, setPosts] = useState<PostRow[]>([]);
   // Hidden and held messages are left out of Today, the calendar and the counts.
   const notes = allNotes.filter((n) => !n.hidden_at && !n.held_reason);
   const hidden = allNotes.filter((n) => n.hidden_at);
@@ -75,9 +77,10 @@ export function CircleScreen(props: {
       await heardOutbox.flush();
       await prepareDay(circle.id, today).catch(() => undefined);   // gives out today's "any training day" messages (#40)
       const pending = await heardOutbox.pendingIds();
-      const [plan, list, out] = await Promise.all([
-        listSessions(circle.id), listNotes(circle.id), listRemovedSenders(circle.id),
+      const [plan, list, out, made] = await Promise.all([
+        listSessions(circle.id), listNotes(circle.id), listRemovedSenders(circle.id), listPosts(circle.id),
       ]);
+      setPosts(made);
       // Opened on this phone but not yet on the server: already treated as opened.
       setNotes(list.map((n) => (n.heard_at === null && pending.includes(n.id) ? { ...n, heard_at: new Date().toISOString() } : n)));
       setSessions(plan);
@@ -112,6 +115,7 @@ export function CircleScreen(props: {
   const words = wordsFor(circle.sport, circle.session_words);
   const named = (kind: Kind) => withArticle(sessionName(words, kind));
   const steps = trailSteps(sessions, today);
+  const postFor = (s: PlanSession) => posts.find((p) => p.session_id === s.id) ?? null;
 
   function opened(n: NoteRow) {
     const at = new Date();
@@ -179,6 +183,7 @@ export function CircleScreen(props: {
           onRemoveSender={(n) => act(() => removeWhoSent(n), saveError)} />
         <Messages notes={[...waitingNow, ...openedToday, ...backToday]} circleId={circle.id} replies={replies} onReplied={refresh} onOpened={opened} onRemove={remove}
           onHide={hide} onRemoveSender={removeWhoSent} />
+        {todaySession ? <HowDidItGo circleId={circle.id} athlete={circle.athlete_name} session={todaySession} post={postFor(todaySession)} onChanged={refresh} /> : null}
       </View>
 
       <Trail steps={steps} words={words} today={today} selected={selected} onPick={(day) => { setError(null); setSelected(day); }} />
@@ -202,6 +207,9 @@ export function CircleScreen(props: {
                 ? <Messages notes={openedOn(notes, selected)} circleId={circle.id} replies={replies} onReplied={refresh} onOpened={opened} onRemove={remove}
                     onHide={hide} onRemoveSender={removeWhoSent} />
                 : <Body soft>A day gone by.</Body>
+            ) : null}
+            {session && selected < today ? (
+              <HowDidItGo key={session.id} circleId={circle.id} athlete={circle.athlete_name} session={session} post={postFor(session)} onChanged={refresh} />
             ) : null}
             <Button label="back to today" kind="text" onPress={() => setSelected(today)} />
           </View>
