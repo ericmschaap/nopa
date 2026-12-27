@@ -100,8 +100,13 @@ message from the circle. Weeks run Monday to Sunday.
   server transcoding. A written one is at most 1,000 characters.
 - A message not opened on its day stays under Today until it is.
 - Senders see how many messages each day has, never from whom.
-- Look (L1, agreed 30 Nov 2026): lavender ground, plum cards, lime actions, Bricolage
-  Grotesque. Tokens in `design/tokens.mjs`; Figma is the source of truth for the look.
+- Look (picked 27 Dec 2026, #51; replaces L1): flat fields of sun yellow and cobalt, Anton and
+  Inter, and a whole place per sport (track, pool, loaded bar, mountain, road) with one small
+  figure and the people who are there. Tokens in `design/tokens.mjs`, places in
+  `design/scenes.mjs`.
+- The app has four places per goal: Today (one line, one button), Trail, Circle, More. A new
+  goal opens on Circle, with the link to send. Coming back to the app looks for new messages.
+- The link shows one session at a time, the next one, with the others behind "another day".
 
 ## Personal data
 

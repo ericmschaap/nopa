@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 import { admin, sql } from './helpers.mjs';
 import { ATHLETE_URL, SITE_URL } from './local.mjs';
-import { athleteWithCircle, createCircle, refresh } from './ui.mjs';
+import { athleteWithCircle, createCircle, read, refresh } from './ui.mjs';
 
 test.beforeEach(async ({ page }) => {
   page.on('pageerror', (e) => { throw e; });
@@ -36,7 +36,7 @@ test('the athlete thanks and replies; the sender sees both, then a quiet "start 
   await expect(friend.locator('#t-feedback')).toHaveAttribute('href', /feedback\/\?from=sender$/);
 
   await refresh(page);
-  await page.getByRole('button', { name: 'Read' }).click();
+  await read(page);
   await page.getByRole('button', { name: 'Thank Anna' }).click();
   await expect(page.getByRole('button', { name: 'You thanked Anna' })).toBeVisible();
   await page.getByRole('button', { name: 'reply' }).click();
@@ -106,7 +106,7 @@ test('the athlete can reply with their voice (web)', async ({ page, context }) =
   const { link } = await athleteWithCircle(page, { plan: [[0, 'light', 30]] });
   await friendSends(context, link);
   await refresh(page);
-  await page.getByRole('button', { name: 'Read' }).click();
+  await read(page);
   await page.getByRole('button', { name: 'reply' }).click();
   await page.getByRole('button', { name: 'say it instead' }).click();
   await page.getByRole('button', { name: 'Record' }).click();

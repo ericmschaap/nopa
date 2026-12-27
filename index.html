@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Korda: your people, on every training day</title>
 <meta name="description" content="Make a circle for your goal. Friends and family leave you a few words for the days you train, and you tell them how it went.">
-<meta name="theme-color" content="#C9B6FF">
+<meta name="theme-color" content="#F6B62C">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Your people, on every training day.">
 <meta property="og:description" content="Make a circle for your goal. Friends and family leave you a few words for the days you train.">
@@ -14,66 +14,67 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE occasion: a confident, warm landing page
-   IDEA the app's own note cards: plum stickers with a lime initial, landing on a training day
-   PICTURE a phone showing "today" with notes from Ana and Tom, beside the headline
-   COLOUR lavender ground, plum ink and cards, lime for every action
-   TYPE Bricolage Grotesque 800 display + Bricolage Grotesque 400/500 text (Eric's choice)
-   LAYOUT laptop: headline left, phone right; phone: headline, phone, CTA */
-:root{color-scheme:light dark;--bg:light-dark(#C9B6FF,#1B0F30);--ink:light-dark(#24123F,#EDE6FF);--muted:light-dark(#4E3D6E,#B7A8D9);--card:light-dark(#24123F,#2E1C4F);--oncard:#F3EEFF;--lime:#D6F04A;--line:light-dark(#B7A1F7,#3A2A5C);--soft:light-dark(#D9CBFF,#24163D)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* The look of the app (design/tokens.mjs, #51): flat sun yellow and cobalt, Anton in capitals, Inter for text. */
+:root{color-scheme:light;--bg:#F6B62C;--ink:#16161D;--muted:#4A3808;--card:#2D5BD8;--oncard:#fff;--act:#2D5BD8;--onact:#fff;--line:#D99A12;--soft:#FFD36B}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Bricolage Grotesque",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 .band{padding-block:clamp(40px,6vw,96px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1240px;margin:0 auto}
-h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.02;margin:0}
+h1,h2{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;line-height:1.12;margin:0;text-wrap:balance}
+h3{font-weight:700;letter-spacing:-.01em;margin:0}
 h1{font-size:clamp(44px,7vw,96px)}
 h2{font-size:clamp(34px,4.6vw,60px)}
 h3{font-size:24px;line-height:1.1}
 p{margin:0}
 .lead{font-size:clamp(18px,1.6vw,21px);max-width:34em;color:var(--ink)}
 .muted{color:var(--muted)}
-.btn{display:inline-flex;align-items:center;gap:8px;background:var(--lime);color:#24123F;font-family:inherit;font-weight:500;font-size:17px;line-height:1;padding:18px 26px;border-radius:40px;border:0;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--act);color:var(--onact);font-family:inherit;font-weight:700;font-size:17px;line-height:1;padding:18px 26px;border-radius:40px;border:0;text-decoration:none;cursor:pointer;white-space:nowrap}
 .btn:hover{filter:brightness(1.05)}.btn:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 nav{display:flex;align-items:center;gap:28px;padding-block:20px;flex-wrap:wrap}
-.logo{font-weight:800;font-size:32px;letter-spacing:-.03em;margin-right:auto;color:var(--ink);text-decoration:none}
+.logo{font-weight:700;font-size:32px;letter-spacing:-.03em;margin-right:auto;color:var(--ink);text-decoration:none}
 nav a.l{color:var(--ink);text-decoration:none;font-weight:500}
 nav .btn{padding:13px 20px;font-size:15px}
 .hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(32px,5vw,80px);align-items:center;padding-top:clamp(16px,3vw,40px)}
 .hero .copy{display:grid;gap:28px}
 .cta{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
-.phone{background:var(--card);color:var(--oncard);border-radius:44px;padding:14px;max-width:380px;width:100%;justify-self:center;box-shadow:0 30px 60px -30px rgba(36,18,63,.55)}
+.phone{background:var(--card);color:var(--oncard);border-radius:44px;padding:14px;max-width:380px;width:100%;justify-self:center;}
 .screen{background:var(--bg);color:var(--ink);border-radius:32px;padding:22px 18px 26px;display:grid;gap:14px}
+.today-shot{padding:20px 0 0;gap:4px;overflow:hidden}
+.today-shot .status,.goal{padding-inline:20px}
+.goal{font:400 44px/1.15 Anton,Impact,sans-serif;text-transform:uppercase}
+#place{height:270px}#place svg{width:100%;height:100%;display:block}
+.under{background:var(--card);color:#fff;margin-top:-36px;padding:46px 20px 24px;display:grid;gap:14px;clip-path:ellipse(150% 100% at 50% 100%)}
+.fakebtn{background:#fff;color:#2148B4;border-radius:40px;text-align:center;font:400 20px/1 Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.03em;padding:16px}
 .status{display:flex;justify-content:space-between;font-size:13px;font-weight:500}
 .eyebrow{font-size:13px;font-weight:500;color:var(--muted)}
 .screen h3{font-size:30px}
 .note{background:var(--card);color:var(--oncard);border-radius:28px;padding:16px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start}
-.av{width:44px;height:44px;border-radius:50%;background:var(--lime);color:#24123F;display:grid;place-items:center;font-weight:800;font-size:20px}
-.note b{display:block;font-weight:500;font-size:14px;margin-bottom:2px;opacity:.85}
+.av{width:44px;height:44px;border-radius:50%;background:#F7A8B8;border:2px solid #16161D;color:#16161D;display:grid;place-items:center;font-weight:700;font-size:20px}
+.note b{display:block;font-weight:700;font-size:14px;margin-bottom:2px;opacity:.85}
 .note p{font-size:16px;line-height:1.35}
 .wave{display:flex;align-items:center;gap:3px;height:30px}
 .wave i{display:block;width:3px;border-radius:2px;background:var(--oncard)}
-.play{width:0;height:0;border-left:12px solid var(--lime);border-top:8px solid transparent;border-bottom:8px solid transparent;margin-right:8px}
+.play{width:0;height:0;border-left:12px solid #fff;border-top:8px solid transparent;border-bottom:8px solid transparent;margin-right:8px}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;font-size:13px;font-weight:500;padding-top:6px}
 .week span{display:grid;gap:4px;justify-items:center}
 .dots{display:flex;gap:3px;height:7px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--ink)}
 .today{background:var(--ink);color:var(--bg);border-radius:12px;padding:2px 0}
-.today .dots i{background:var(--lime)}
-.night{background:var(--card);color:var(--oncard)}
-.night .muted{color:#C9B6FF}
+.today .dots i{background:var(--bg)}
+.night{background:var(--card);color:var(--oncard);--act:#fff;--onact:#2148B4;--ink:#fff}
+.night .muted{color:#E3EAFC}
 .vs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);margin-top:44px}
 .col{display:grid;gap:12px;align-content:start}
-.col h3{font-size:20px;color:#C9B6FF}
-.chat{background:#3A2A5C;border-radius:20px;padding:14px;display:grid;gap:8px;font-size:15px}
-.chat div{background:#4B3A6E;border-radius:14px;padding:8px 12px;width:fit-content;max-width:90%}
+.col h3{font-size:20px;color:#E3EAFC}
+.chat{background:#2148B4;border-radius:20px;padding:14px;display:grid;gap:8px;font-size:15px}
+.chat div{background:#3E68DC;border-radius:14px;padding:8px 12px;width:fit-content;max-width:90%}
 .chat .lost{opacity:.45}
-.chat .kind{outline:2px dashed #C9B6FF;outline-offset:2px}
+.chat .kind{outline:2px dashed #E3EAFC;outline-offset:2px}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,40px);margin-top:44px}
 .step{background:var(--soft);border-radius:28px;padding:26px;display:grid;gap:12px;align-content:start}
 .step .art{height:120px;border-radius:20px;background:var(--card);color:var(--oncard);padding:16px;display:grid;align-content:center;gap:8px;font-size:15px}
-.pill{background:var(--lime);color:#24123F;border-radius:30px;padding:8px 14px;font-weight:500;width:fit-content;font-size:14px}
+.pill{background:#fff;color:#16161D;border-radius:30px;padding:8px 14px;font-weight:500;width:fit-content;font-size:14px}
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,5vw,80px);align-items:center}
 .sender{background:var(--soft);border-radius:32px;padding:24px;display:grid;gap:14px;max-width:440px}
 .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center;font-size:14px;font-weight:500}
@@ -85,29 +86,29 @@ nav .btn{padding:13px 20px;font-size:15px}
 .streak i{width:clamp(26px,3.4vw,40px);aspect-ratio:1;border-radius:50%;background:var(--ink)}
 .streak i:last-child{background:transparent;border:3px dashed var(--ink)}
 .goals{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
-.goals span{background:var(--card);color:var(--oncard);border-radius:40px;padding:14px 22px;font-weight:800;font-size:clamp(18px,2.2vw,26px);letter-spacing:-.02em}
-.goals span:nth-child(3n+2){background:var(--lime);color:#24123F}
+.goals span{background:var(--card);color:var(--oncard);border-radius:40px;padding:14px 22px;font-weight:700;font-size:clamp(18px,2.2vw,26px);letter-spacing:-.02em}
+.goals span:nth-child(3n+2){background:#fff;color:#16161D}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,40px);margin-top:36px}
 .three div{border-top:2px solid var(--ink);padding-top:16px;display:grid;gap:8px}
 .close{text-align:left;display:grid;gap:22px}
 form{display:flex;gap:12px;flex-wrap:wrap}
-input{font-family:inherit;font-size:16px;padding:17px 20px;border-radius:40px;border:2px solid #C9B6FF;background:transparent;color:var(--oncard);width:min(360px,100%)}
-input::placeholder{color:#B7A8D9}
-#ok{font-weight:500;color:var(--lime)}
+input{font-family:inherit;font-size:16px;padding:17px 20px;border-radius:40px;border:2px solid #E3EAFC;background:transparent;color:var(--oncard);width:min(360px,100%)}
+input::placeholder{color:#E3EAFC}
+#ok{font-weight:500;color:#fff}
 footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:14px}
 footer a{color:inherit}
 .contrast{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--soft);border-radius:28px;padding:8px 24px}
 .contrast>*{padding:16px 0;border-top:1px solid var(--line);font-size:18px}
 .contrast>:nth-child(-n+2){border-top:0;font-size:14px;font-weight:500}
-.contrast strong{font-weight:800;letter-spacing:-.01em}
-.sub{font-weight:800;font-size:clamp(24px,2.6vw,34px);line-height:1.1;letter-spacing:-.02em;margin:0}
+.contrast strong{font-weight:700}
+.sub{font-weight:700;font-size:clamp(24px,2.6vw,34px);line-height:1.1;letter-spacing:-.02em;margin:0}
 @media(max-width:860px){.hero,.split{grid-template-columns:minmax(0,1fr)}.steps,.three{grid-template-columns:minmax(0,1fr)}nav a.l{display:none}}
 @media(max-width:560px){.vs{grid-template-columns:minmax(0,1fr)}.cta .btn{width:100%;justify-content:center}}
 @media(prefers-reduced-motion:no-preference){.note{animation:in .6s both}.note:nth-of-type(2){animation-delay:.15s}@keyframes in{from{opacity:0;transform:translateY(10px)}}}
-.agree{display:flex;gap:10px;align-items:flex-start;font-size:15px;color:#C9B6FF;flex-basis:100%;max-width:560px}
-.agree input{width:20px;height:20px;padding:0;border:0;margin-top:2px;flex:none;accent-color:#D6F04A}
+.agree{display:flex;gap:10px;align-items:flex-start;font-size:15px;color:#E3EAFC;flex-basis:100%;max-width:560px}
+.agree input{width:20px;height:20px;padding:0;border:0;margin-top:2px;flex:none;accent-color:#F6B62C}
 .agree a{color:inherit}
-#err{color:#FF8FA3}
+#err{color:#FFDCD5}
 .btn:disabled{opacity:.6}
 </style>
 </head>
@@ -124,12 +125,11 @@ footer a{color:inherit}
 <div class="cta"><a class="btn" id="start" href="app/?from=front_door">Start your circle</a><span class="muted">Got a link from a friend? Just open it.</span></div>
 </div>
 <div class="phone" aria-label="The Korda app on a training day">
-<div class="screen">
-<div class="status"><span>7:30</span><span>Tuesday</span></div>
-<span class="eyebrow">Tuesday 10 March · an easy one</span>
-<h3>Ana and Tom are with you today</h3>
-<div class="note"><span class="av">A</span><div><b>Ana</b><p>Proud of you for getting out the door on a grey morning. See you at 15K with a flask.</p></div></div>
-<div class="note"><span class="av">T</span><div><b>Tom</b><p>Rain or not, you’ve got this. Coffee after?</p></div></div>
+<div class="screen today-shot">
+<div class="status"><span>Today, an easy run</span><span>28 March</span></div>
+<strong class="goal">Half marathon</strong>
+<div id="place"></div>
+<div class="under"><b>Ana and Tom are with you today.</b><span class="fakebtn">Read</span></div>
 </div>
 </div>
 </div>
@@ -159,7 +159,7 @@ footer a{color:inherit}
 <div class="chat"><div class="lost">Holiday pics 🏖️</div><div class="lost">Who’s bringing dessert Sunday?</div><div class="kind">Good luck with training Sam!!</div><div class="lost">Haha</div><div class="lost">Dentist moved to 3</div></div>
 <p class="muted">A kind word on Monday is gone by Wednesday.</p></div>
 <div class="col"><h3>In Korda</h3>
-<div class="note" style="background:#3A2A5C"><span class="av">M</span><div><b>Mum · for Sunday’s long run</b><p>Last long one before the race. Enjoy it, you’ve earned this.</p></div></div>
+<div class="note" style="background:#2148B4"><span class="av">M</span><div><b>Mum · for Sunday’s long run</b><p>Last long one before the race. Enjoy it, you’ve earned this.</p></div></div>
 <p class="muted">Your people pick a training day. On the day, you get one message with everyone who is with you.</p></div>
 </div>
 </div>
@@ -169,9 +169,9 @@ footer a{color:inherit}
 <div class="wrap">
 <h2>How it works</h2>
 <div class="steps">
-<div class="step"><div class="art"><span class="muted" style="color:#C9B6FF">Half marathon</span><strong style="font-size:26px">28 March</strong><span>Tue · Thu · Sun</span></div><h3>Set your goal</h3><p class="muted">Add your goal, its date and the days you usually train, or bring in your plan from a calendar. Takes a minute.</p></div>
+<div class="step"><div class="art"><span class="muted" style="color:#E3EAFC">Half marathon</span><strong style="font-size:26px">28 March</strong><span>Tue · Thu · Sun</span></div><h3>Set your goal</h3><p class="muted">Add your goal, its date and the days you usually train, or bring in your plan from a calendar. Takes a minute.</p></div>
 <div class="step"><div class="art"><span>Be there for Sam’s first half marathon</span><span class="pill">korda link</span></div><h3>Share the link</h3><p class="muted">Drop it in your family or friends chat. It sits alongside the chat, not instead of it.</p></div>
-<div class="step"><div class="art"><span style="color:#C9B6FF">KORDA · 7:30</span><strong>Ana and Tom are with you today</strong></div><h3>Train with them</h3><p class="muted">One message on every training day. Read their words, go, then tell them how it went: a photo, a line, or both.</p></div>
+<div class="step"><div class="art"><span style="color:#E3EAFC">KORDA · 7:30</span><strong>Ana and Tom are with you today</strong></div><h3>Train with them</h3><p class="muted">One message on every training day. Read their words, go, then tell them how it went: a photo, a line, or both.</p></div>
 </div>
 </div>
 </section>
@@ -226,8 +226,11 @@ footer a{color:inherit}
 </section>
 
 <script src="supporter/config.js"></script>
+<script src="supporter/scenes.js"></script>
 <script>
 {
+const sc=window.KORDA_SCENES.run,dot=(i,l,c)=>`<circle cx="${sc.spots[i][0]}" cy="${sc.spots[i][1]}" r="15" fill="${c}" stroke="#16161D" stroke-width="2"/><text x="${sc.spots[i][0]}" y="${sc.spots[i][1]+5}" text-anchor="middle" font-weight="700" font-size="15">${l}</text>`;
+document.getElementById('place').innerHTML=`<svg viewBox="0 0 390 364" aria-hidden="true">${sc.art}${dot(0,'A','#fff')}${dot(1,'T','#F7A8B8')}</svg>`;
 const s=document.getElementById('streak');
 for(let k=0;k<9;k++)s.appendChild(document.createElement('i'));
 const cfg=window.NOPA_CONFIG||{};

@@ -9,6 +9,9 @@ Status: built in #43. Server: `default_session_words`, `circle_words`, `set_circ
 `supporter/app.js`. Verified by `trail.test.ts`, `e2e/db.test.mjs` (trail and session words) and
 `e2e/athlete-circles.spec.mjs`, `e2e/supporter.spec.mjs`.
 
+Shown in the app's Trail tab; the steps are solid dots, lit in yellow (#51). Today shows a bar
+with how much of the trail is walked, and no numbers.
+
 ## Requirements
 
 ### R1 — One step per session

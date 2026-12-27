@@ -82,3 +82,9 @@ export function daysUntil(iso: string, today: Date = new Date()): number {
   const a = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
   return Math.round((Date.UTC(y, m - 1, d) - a) / 86_400_000);
 }
+
+/** "2027-09-26" -> "26 Sept", for a corner of a screen. */
+export function shortDate(iso: string): string {
+  const [, m, d] = iso.slice(0, 10).split('-').map(Number);
+  return `${d} ${['Jan', 'Feb', 'March', 'April', 'May', 'June', 'July', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'][m - 1]}`;
+}

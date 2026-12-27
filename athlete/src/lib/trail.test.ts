@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { togetherLine, trailLine, trailSteps } from './trail.ts';
+import { togetherLine, trailLine, trailShare, trailSteps } from './trail.ts';
 import { DEFAULT_WORDS, sessionName, withArticle, wordsFor } from './words.ts';
 import type { PlanSession } from './plan.ts';
 
@@ -34,4 +34,15 @@ test('#43: the sport sets the words; the athlete can rename them', () => {
   assert.equal(sessionName(wordsFor('swim'), 'hard'), 'sets');
   assert.equal(withArticle('easy run'), 'an easy run');
   assert.equal(withArticle('heavy day'), 'a heavy day');
+});
+
+test('words that take no article stay bare', () => {
+  assert.equal(withArticle('intervals'), 'intervals');
+  assert.equal(withArticle('technique'), 'technique');
+  assert.equal(withArticle('heavy day'), 'a heavy day');
+});
+
+test('the bar fills with the steps walked, done or not', () => {
+  assert.equal(trailShare([]), 0);
+  assert.equal(trailShare(trailSteps([s('2027-01-01', true), s('2027-01-02'), s('2027-01-03'), s('2027-01-04')], '2027-01-03')), 0.5);
 });

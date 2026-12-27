@@ -23,8 +23,9 @@ R4) to anyone who opens the link in a browser, without sign-up.
 
 - GIVEN a share link for the circle "Berlin Marathon" finishing on 2027-09-26
   WHEN a supporter opens it in a browser they have never used with Nopa
-  THEN they see whose goal it is, "Berlin Marathon", the finish date, and a calendar of
-  training days to choose from.
+  THEN they see whose goal it is, "Berlin Marathon", its day, the next session with how many
+  people are there (never who), and one button to be there too. The other sessions, and "any
+  time", are one tap away.
 
 ### R3 — Unknown links fail gently
 The system SHALL show a friendly message, and no recording controls, when the link's token

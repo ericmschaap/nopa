@@ -1,13 +1,16 @@
-import { useColorScheme } from 'react-native';
-import { colors } from './tokens';
+import { createContext, useContext } from 'react';
+import { fields } from './tokens';
 
-/** The L1 identity (see design/tokens.mjs): lavender ground, plum cards, lime actions. */
-export type Theme = { [K in keyof typeof colors.light]: string };
-export const useTheme = (): Theme => (useColorScheme() === 'dark' ? colors.dark : colors.light);
+/** The roles on the field a component sits on (design/tokens.mjs). Set with <OnField>. */
+export type FieldName = keyof typeof fields;
+export type Theme = { [K in keyof typeof fields.sun]: string };
+const Ground = createContext<FieldName>('sun');
+export const OnField = Ground.Provider;
+export const useTheme = (): Theme => fields[useContext(Ground)];
 
-/** Loaded in App.tsx. One family, Bricolage Grotesque: 800 for display, 500 for buttons and labels, 400 for text. */
+/** Loaded in App.tsx. Anton for goals, headings and main buttons, in capitals; Inter for the rest. */
 export const fonts = {
-  display: 'BricolageGrotesque_800ExtraBold',
-  medium: 'BricolageGrotesque_500Medium',
-  text: 'BricolageGrotesque_400Regular',
+  display: 'Anton_400Regular',
+  strong: 'Inter_700Bold',
+  text: 'Inter_500Medium',
 };
