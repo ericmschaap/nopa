@@ -1,11 +1,12 @@
 // Bringing in a plan from a calendar (.ics): pure helpers, no React Native imports.
 // Reads the events, keeps the training days, and quietly guesses each one's kind and length.
-// Only day, kind and minutes leave this file; titles stay in the athlete's browser.
+// Day, kind, minutes, start time and title leave this file (019: the circle sees the title).
 
 import { addDays, daysBetween, isoDay, USUAL_MINUTES, weekdayIndex, type Kind } from './plan.ts';
 
-export type CalendarEvent = { day: string; title: string; minutes: number | null };
-export type ImportedSession = { day: string; kind: Kind; minutes: number };
+export type CalendarEvent = { day: string; title: string; minutes: number | null; start: string | null };
+/** `start` is the local start time, "HH:MM", when the calendar gives one (#40: the push comes 30 min before). */
+export type ImportedSession = { day: string; kind: Kind; minutes: number; start: string | null; title: string | null };
 
 type Prop = { name: string; params: Record<string, string>; value: string };
 
@@ -38,7 +39,7 @@ function findValueColon(line: string): number {
   return -1;
 }
 
-type When = { day: string; at: number | null };
+type When = { day: string; at: number | null; time: string | null };
 
 /**
  * A DATE or DATE-TIME as a calendar day. UTC times ("Z") become the athlete's local day;
@@ -49,12 +50,14 @@ function parseWhen(p: Prop): When | null {
   const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(p.value.trim());
   if (!m) return null;
   const [, y, mo, d, h, mi, , z] = m;
-  if (h === undefined || p.params.VALUE === 'DATE') return { day: `${y}-${mo}-${d}`, at: null };
+  if (h === undefined || p.params.VALUE === 'DATE') return { day: `${y}-${mo}-${d}`, at: null, time: null };
   if (z) {
     const t = Date.UTC(+y, +mo - 1, +d, +h, +mi);
-    return { day: isoDay(new Date(t)), at: t / 60_000 };
+    const local = new Date(t);
+    const time = `${String(local.getHours()).padStart(2, '0')}:${String(local.getMinutes()).padStart(2, '0')}`;
+    return { day: isoDay(local), at: t / 60_000, time };
   }
-  return { day: `${y}-${mo}-${d}`, at: Date.UTC(+y, +mo - 1, +d, +h, +mi) / 60_000 };
+  return { day: `${y}-${mo}-${d}`, at: Date.UTC(+y, +mo - 1, +d, +h, +mi) / 60_000, time: `${h}:${mi}` };
 }
 
 /** Minutes in an ISO 8601 duration such as PT1H30M; null for whole days or nonsense. */
@@ -157,7 +160,7 @@ export function readCalendar(text: string, until: string): CalendarEvent[] {
       }
       days = occurrences(start.day, rule, until, skip);
     }
-    for (const day of days) out.push({ day, title, minutes });
+    for (const day of days) out.push({ day, title, minutes, start: start.time });
   }
   return out;
 }
@@ -180,18 +183,18 @@ export function minutesInTitle(title: string): number | null {
   return null;
 }
 
-/** Easy, hard or long, from what the title says and how long it is. */
+/** Light, hard or big, from what the title says and how long it is. */
 export function guessKind(title: string, minutes: number | null): Kind {
-  if (LONG.test(title)) return 'long';
+  if (LONG.test(title)) return 'big';
   if (HARD.test(title)) return 'hard';
-  if (minutes !== null && minutes >= 90) return 'long';
-  return 'easy';
+  if (minutes !== null && minutes >= 90) return 'big';
+  return 'light';
 }
 
 export const isRest = (title: string) => REST.test(title);
 export const looksLikeTraining = (title: string) => SPORT.test(title);
 
-const KIND_ORDER: Record<Kind, number> = { easy: 0, hard: 1, long: 2 };
+const KIND_ORDER: Record<Kind, number> = { light: 0, hard: 1, big: 2 };
 const tidy = (n: number) => Math.min(720, Math.max(5, Math.round(n / 5) * 5));
 
 /**
@@ -210,7 +213,7 @@ export function planFromEvents(events: CalendarEvent[], from: string, until: str
     const written = /\d\s*[x×]\s*\d/i.test(e.title) ? null : minutesInTitle(e.title);
     const minutes = e.minutes ?? (written !== null && written >= 15 ? written : null);
     const kind = guessKind(e.title, minutes);
-    const s = { day: e.day, kind, minutes: tidy(minutes ?? USUAL_MINUTES[kind]) };
+    const s = { day: e.day, kind, minutes: tidy(minutes ?? USUAL_MINUTES[kind]), start: e.start, title: e.title.slice(0, 120) || null };
     const had = byDay.get(e.day);
     if (!had || s.minutes > had.minutes || (s.minutes === had.minutes && KIND_ORDER[s.kind] > KIND_ORDER[had.kind])) byDay.set(e.day, s);
   }

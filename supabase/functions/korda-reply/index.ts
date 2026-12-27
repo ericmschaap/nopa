@@ -1,4 +1,4 @@
-// nopa-reply: a sender's browser asks for the athlete's voice reply to its message.
+// korda-reply: a sender's browser asks for the athlete's voice reply to its message.
 // It sends the token only that browser holds; the answer is a link that works for 10 minutes.
 // Uses the service role key (provided to edge functions by Supabase); no other secrets.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';

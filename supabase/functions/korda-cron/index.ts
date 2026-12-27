@@ -1,16 +1,17 @@
-// nopa-cron: called every 15 minutes by pg_cron (see migration 20261130001000).
-//   1. Purge audio of removed messages and uploads never attached to a message.
-//   2. Send the morning nudge on training days with messages waiting.
+// korda-cron: called every 15 minutes by pg_cron (see migration 20261130001000).
+//   1. Purge audio of removed messages and uploads never attached to a message, and photos of
+//      removed posts and deleted circles (#42).
+//   2. Send the one push of each training day (#40): who is with the athlete today.
 //   3. Email senders who asked to hear when their message was opened (once a sending address
-//      exists: Vault nopa_resend_key and nopa_mail_from, see change 013).
+//      exists: Vault korda_resend_key and korda_mail_from, see change 013).
 // Uses the service role key, which Supabase provides to edge functions. Callers must send the
-// shared secret in x-nopa-cron. The secret and the VAPID keys come from function secrets when
-// set, otherwise from Vault (nopa_cron_secret, nopa_vapid_public, nopa_vapid_private) through
-// the service-role-only nopa_cron_settings(). Without VAPID keys anywhere, the first run makes
-// a pair and stores it in Vault (nopa_save_vapid).
+// shared secret in x-korda-cron. The secret and the VAPID keys come from function secrets when
+// set, otherwise from Vault (korda_cron_secret, korda_vapid_public, korda_vapid_private) through
+// the service-role-only korda_cron_settings(). Without VAPID keys anywhere, the first run makes
+// a pair and stores it in Vault (korda_save_vapid).
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 import webpush from 'npm:web-push@3.6.7';
-import { bySubscription, nudgeText, type NudgeRow } from './nudge.ts';
+import { bySubscription, pushText, pushUrl, type PushRow } from './push.ts';
 import { openedEmail, type OpenedRow } from './opened.ts';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
@@ -29,16 +30,28 @@ async function purgeAudio(): Promise<number> {
   return paths.length;
 }
 
+async function purgePhotos(): Promise<number> {
+  const { data, error } = await db.rpc('photos_to_purge', { p_limit: 500 });
+  if (error) throw error;
+  const paths = (data as { path: string }[]).map((r) => r.path);
+  if (!paths.length) return 0;
+  const { error: removeError } = await db.storage.from('photos').remove(paths);
+  if (removeError) throw removeError;
+  const { error: doneError } = await db.rpc('photos_purged', { p_paths: paths });
+  if (doneError) throw doneError;
+  return paths.length;
+}
+
 type Settings = { cron_secret: string | null; vapid_public: string | null; vapid_private: string | null };
 
 async function settings(): Promise<Settings> {
   const fromEnv: Settings = {
-    cron_secret: Deno.env.get('NOPA_CRON_SECRET') ?? null,
+    cron_secret: Deno.env.get('KORDA_CRON_SECRET') ?? null,
     vapid_public: Deno.env.get('VAPID_PUBLIC_KEY') ?? null,
     vapid_private: Deno.env.get('VAPID_PRIVATE_KEY') ?? null,
   };
   if (fromEnv.cron_secret && fromEnv.vapid_public && fromEnv.vapid_private) return fromEnv;
-  const { data, error } = await db.rpc('nopa_cron_settings');
+  const { data, error } = await db.rpc('korda_cron_settings');
   if (error) throw error;
   const vault = ((data as Settings[] | null) ?? [])[0];
   return {
@@ -48,48 +61,54 @@ async function settings(): Promise<Settings> {
   };
 }
 
-async function sendNudges(s: Settings): Promise<number> {
+async function sendPushes(s: Settings): Promise<number> {
   let publicKey = s.vapid_public, privateKey = s.vapid_private;
   if (!publicKey || !privateKey) {
     // First run: make the key pair here and keep it in Vault. The app reads the public half.
     const keys = webpush.generateVAPIDKeys();
-    const { error } = await db.rpc('nopa_save_vapid', { p_public: keys.publicKey, p_private: keys.privateKey });
+    const { error } = await db.rpc('korda_save_vapid', { p_public: keys.publicKey, p_private: keys.privateKey });
     if (error) throw error;
     const stored = await settings();
     publicKey = stored.vapid_public; privateKey = stored.vapid_private;
     if (!publicKey || !privateKey) return 0;
   }
   webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') ?? 'https://ericmschaap.github.io/nopa/', publicKey, privateKey);
-  const appUrl = Deno.env.get('NOPA_APP_URL') ?? 'https://ericmschaap.github.io/nopa/app/';
+  const appUrl = Deno.env.get('KORDA_APP_URL') ?? 'https://ericmschaap.github.io/nopa/app/';
 
-  const { data, error } = await db.rpc('nudges_due', {});
+  const { data, error } = await db.rpc('pushes_due', {});
   if (error) throw error;
   let sent = 0;
-  for (const rows of bySubscription(data as NudgeRow[])) {
+  for (const rows of bySubscription(data as PushRow[])) {
     const { subscription_id, endpoint, p256dh, auth, local_day } = rows[0];
-    const { title, body } = nudgeText(rows);
+    const { title, body } = pushText(rows);
     try {
-      await webpush.sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify({ title, body, url: appUrl }), { TTL: 4 * 3600 });
+      // Urgency high, or iPhones in low-power mode may hold the push back until it is too late.
+      await webpush.sendNotification(
+        { endpoint, keys: { p256dh, auth } },
+        JSON.stringify({ title, body, url: pushUrl(appUrl, local_day) }),
+        { TTL: 6 * 3600, urgency: 'high' },
+      );
+      // Marked once sent: never a second push the same day.
       await db.rpc('nudge_sent', { p_subscription_id: subscription_id, p_local_day: local_day });
       sent++;
     } catch (e) {
       const status = (e as { statusCode?: number }).statusCode;
       // The browser unsubscribed or the subscription expired: forget it.
       if (status === 404 || status === 410) await db.rpc('push_subscription_gone', { p_subscription_id: subscription_id });
-      else console.error('nudge failed', status, (e as Error).message);
+      else console.error('push failed', status, (e as Error).message);
     }
   }
   return sent;
 }
 
 async function sendOpenedEmails(): Promise<number> {
-  const { data: mail, error: mailError } = await db.rpc('nopa_mail_settings');
+  const { data: mail, error: mailError } = await db.rpc('korda_mail_settings');
   if (mailError) throw mailError;
   const { resend_key, mail_from } = ((mail as { resend_key: string | null; mail_from: string | null }[] | null) ?? [])[0] ?? {};
   if (!resend_key || !mail_from) return 0;   // no sending address yet: the sender page doesn't offer it either
   const links = {
-    senderUrl: Deno.env.get('NOPA_SENDER_URL') ?? 'https://ericmschaap.github.io/nopa/supporter/',
-    appUrl: Deno.env.get('NOPA_APP_URL') ?? 'https://ericmschaap.github.io/nopa/app/',
+    senderUrl: Deno.env.get('KORDA_SENDER_URL') ?? 'https://ericmschaap.github.io/nopa/supporter/',
+    appUrl: Deno.env.get('KORDA_APP_URL') ?? 'https://ericmschaap.github.io/nopa/app/',
   };
   const { data, error } = await db.rpc('opened_emails_due', {});
   if (error) throw error;
@@ -112,10 +131,11 @@ async function sendOpenedEmails(): Promise<number> {
 Deno.serve(async (req) => {
   let s: Settings;
   try { s = await settings(); } catch (e) { return new Response((e as Error).message, { status: 500 }); }
-  if (!s.cron_secret || req.headers.get('x-nopa-cron') !== s.cron_secret) return new Response('forbidden', { status: 403 });
+  if (!s.cron_secret || req.headers.get('x-korda-cron') !== s.cron_secret) return new Response('forbidden', { status: 403 });
   const result: Record<string, number | string> = {};
   try { result.purged = await purgeAudio(); } catch (e) { result.purgeError = (e as Error).message; }
-  try { result.nudged = await sendNudges(s); } catch (e) { result.nudgeError = (e as Error).message; }
+  try { result.photosPurged = await purgePhotos(); } catch (e) { result.photoPurgeError = (e as Error).message; }
+  try { result.pushed = await sendPushes(s); } catch (e) { result.pushError = (e as Error).message; }
   try { result.emailed = await sendOpenedEmails(); } catch (e) { result.emailError = (e as Error).message; }
   return Response.json(result);
 });

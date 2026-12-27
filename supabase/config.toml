@@ -428,11 +428,11 @@ enabled = true
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
 
-# The scheduled job checks its own shared secret (x-nopa-cron), not a user JWT.
-[functions.nopa-cron]
+# The scheduled job checks its own shared secret (x-korda-cron), not a user JWT.
+[functions.korda-cron]
 verify_jwt = false
 
-[functions.nopa-reply]
+[functions.korda-reply]
 verify_jwt = false
 
 [functions.plan-import]

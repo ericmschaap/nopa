@@ -9,7 +9,7 @@ export type OpenedRow = {
   athlete_name: string | null;
   goal: string;
   session_day: string | null;
-  session_kind: 'easy' | 'hard' | 'long' | null;
+  session_kind: 'light' | 'hard' | 'big' | null;
   opened_at: string;
   thanked: boolean;
   reply_kind: 'text' | 'voice' | null;

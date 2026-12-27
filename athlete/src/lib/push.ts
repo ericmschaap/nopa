@@ -1,8 +1,8 @@
-// The morning nudge on the web: a service worker and a push subscription. Native builds will
+// The training-day push on the web (#40): a service worker and a push subscription. Native builds will
 // use their own notifications later; there this reports "unsupported".
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { removePushSubscription, savePushSubscription, vapidPublicKey } from './api';
+import { getPushPrefs, removePushSubscription, savePushSubscription, setPushPrefs, vapidPublicKey, type PushPrefs } from './api';
 import { config } from './config';
 
 export type NudgeState = 'unsupported' | 'needs-home-screen' | 'off' | 'on' | 'blocked';
@@ -68,4 +68,16 @@ export async function turnNudgeOff(): Promise<NudgeState> {
   }
   await AsyncStorage.removeItem(KEY);
   return 'off';
+}
+
+/** The hour and lock-screen setting of this device's push; null when push is off here. */
+export async function pushPrefs(): Promise<PushPrefs | null> {
+  const endpoint = await AsyncStorage.getItem(KEY);
+  return endpoint ? getPushPrefs(endpoint) : null;
+}
+
+export async function savePushPrefs(prefs: PushPrefs): Promise<void> {
+  const endpoint = await AsyncStorage.getItem(KEY);
+  if (!endpoint) throw new Error('push_off');
+  await setPushPrefs(endpoint, prefs);
 }
