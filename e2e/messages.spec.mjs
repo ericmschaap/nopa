@@ -72,10 +72,60 @@ test('the athlete removes a message from the circle', async ({ page }) => {
   const { corner } = await athleteWithCorner(page, { plan: [[0, 'easy', 30]] });
   const sent = await sendText(corner, 'Someone', 'Not nice');
   await refresh(page);
-  await page.getByRole('button', { name: 'remove this message' }).click();
-  await page.getByRole('button', { name: 'remove', exact: true }).click();
+  await page.getByRole('button', { name: 'hide or remove' }).click();
+  await page.getByRole('button', { name: 'remove it', exact: true }).click();
   await expect(page.getByTestId(/^card-/)).toHaveCount(0);
   expect(await getNote(sent.id)).toBeUndefined();
+});
+
+test('message-safety: the athlete hides a message and brings it back', async ({ page }) => {
+  const { corner } = await athleteWithCorner(page, { plan: [[0, 'easy', 30]] });
+  const sent = await sendText(corner, 'Someone', 'Odd one');
+  await refresh(page);
+  await page.getByRole('button', { name: 'hide or remove' }).click();
+  await page.getByRole('button', { name: 'hide it' }).click();
+  await expect(page.getByTestId(/^card-/)).toHaveCount(0);
+  await expect(page.getByTestId(`hidden-${sent.id}`)).toContainText('Someone');
+  await expect.poll(async () => (await getNote(sent.id)).hidden_at).not.toBeNull();
+  await refresh(page);
+  await expect(page.getByTestId('waiting')).not.toContainText('waiting for you');
+  await page.getByTestId(`hidden-${sent.id}`).getByRole('button', { name: 'bring back' }).click();
+  await expect(page.getByTestId(`card-${sent.id}`)).toBeVisible();
+  await expect(page.getByTestId('kept-out')).toHaveCount(0);
+});
+
+test('message-safety: removing a sender takes all they sent and keeps them out; they can be let back in', async ({ page, context }) => {
+  const { corner, link } = await athleteWithCorner(page, { plan: [[0, 'easy', 30]] });
+  const friend = await context.newPage();
+  const sendFromPage = async (text) => {
+    await friend.goto(link);
+    await friend.locator('#p-any').click();
+    await friend.getByLabel('Your message').fill(text);
+    await friend.getByLabel('Your first name').fill('Rob');
+    await friend.getByRole('button', { name: 'Send', exact: true }).click();
+  };
+  await sendFromPage('first');
+  await expect(friend.getByRole('heading', { name: 'Thank you' })).toBeVisible();
+  await sendFromPage('second');
+  await expect(friend.getByRole('heading', { name: 'Thank you' })).toBeVisible();
+  const anna = await sendText(corner, 'Anna', 'Go well');
+  await refresh(page);
+  await expect(page.getByTestId(/^card-/)).toHaveCount(3);
+
+  const [first] = (await admin(`/rest/v1/notes?corner_id=eq.${corner.id}&sender_name=eq.Rob&order=created_at`)).json;
+  await page.getByTestId(`card-${first.id}`).getByRole('button', { name: 'hide or remove' }).click();
+  await page.getByRole('button', { name: 'remove Rob from your circle' }).click();
+  await expect(page.getByTestId(/^card-/)).toHaveCount(1);
+  await expect(page.getByTestId(`card-${anna.id}`)).toBeVisible();
+  await expect(page.getByTestId('kept-out')).toContainText('Rob');
+
+  await sendFromPage('third');
+  await expect(friend.getByText('This circle is not taking messages from this browser.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'let back in' }).click();
+  await expect(page.getByTestId('kept-out')).toHaveCount(0);
+  await sendFromPage('sorry');
+  await expect(friend.getByRole('heading', { name: 'Thank you' })).toBeVisible();
 });
 
 test('the athlete makes a new link; the old one stops working', async ({ page, context }) => {
@@ -109,4 +159,16 @@ test('"your own link" opens the goal in another browser', async ({ page, browser
   await expect(p2.getByRole('heading', { name: 'Mont Ventoux' })).toBeVisible();
   expect(new URL(p2.url()).searchParams.get('own')).toBeNull();
   await other.close();
+});
+
+test('message-safety R4: a message with a link is held for the athlete to decide, then shown', async ({ page }) => {
+  const { corner } = await athleteWithCorner(page, { plan: [[0, 'easy', 30]] });
+  const sent = await sendText(corner, 'Spammy', 'Cheap watches at www.example-shop.com');
+  await refresh(page);
+  await expect(page.getByTestId(/^card-/)).toHaveCount(0);
+  await expect(page.getByTestId(`held-${sent.id}`)).toContainText('A message from Spammy is waiting for you to decide: it has a link in it.');
+  await expect(page.getByText('Cheap watches')).toHaveCount(0);
+  await page.getByTestId(`held-${sent.id}`).getByRole('button', { name: 'show it' }).click();
+  await expect(page.getByTestId(`card-${sent.id}`)).toBeVisible();
+  await expect.poll(async () => (await getNote(sent.id)).held_reason).toBeNull();
 });

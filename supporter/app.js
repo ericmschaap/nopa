@@ -65,6 +65,17 @@
   function saveMine(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { /* private mode: nothing kept */ } }
   function rememberName(name) { try { localStorage.setItem('nopa.name', name); } catch (e) { /* fine */ } }
   function savedName() { try { return localStorage.getItem('nopa.name') || ''; } catch (e) { return ''; } }
+  // A random key for this browser, so the athlete can remove a sender without anyone having an
+  // account. Only its hash is stored with the message.
+  var senderKey = (function () {
+    var k = null;
+    try { k = localStorage.getItem('nopa.sender'); } catch (e) { /* private mode */ }
+    if (!/^[0-9a-f]{32,64}$/.test(k || '')) {
+      k = uuid().replace(/-/g, '');
+      try { localStorage.setItem('nopa.sender', k); } catch (e) { /* kept for this visit only */ }
+    }
+    return k;
+  })();
   function loadStatus() {
     var list = mine();
     if (!list.length) return Promise.resolve();
@@ -387,11 +398,11 @@
     $('n-send').disabled = true; $('n-redo').disabled = true; $('n-send').textContent = 'Sending…';
     var send;
     if (mode === 'text') {
-      send = rpc('submit_message', { p_token: token, p_sender_name: name, p_body: body, p_session_id: target ? target.id : null });
+      send = rpc('submit_message', { p_token: token, p_sender_name: name, p_sender_key: senderKey, p_body: body, p_session_id: target ? target.id : null });
     } else {
       var path = 'inbox/' + token + '/' + uuid() + '.wav';
       send = uploadWav(path, note.wav).then(function () {
-        return rpc('submit_message', { p_token: token, p_sender_name: name, p_audio_path: path, p_duration_ms: note.durationMs, p_session_id: target ? target.id : null });
+        return rpc('submit_message', { p_token: token, p_sender_name: name, p_sender_key: senderKey, p_audio_path: path, p_duration_ms: note.durationMs, p_session_id: target ? target.id : null });
       });
     }
     send.then(function (rows) {
@@ -410,8 +421,13 @@
       show('sent');
       load().catch(function () {});   // so the calendar and the weeks side by side are fresh
     }).catch(function (e) {
-      sendError(/too_many/.test(e && e.message)
-        ? 'A lot of messages have arrived for ' + who() + ' in the last hour. Please try again a little later.'
+      var why = (e && e.message) || '';
+      sendError(/too_many_messages_sender/.test(why)
+        ? "You've sent " + who() + ' a lot today. Thank you! Please leave the next one for later.'
+        : /too_many/.test(why)
+        ? 'A lot of messages have arrived for ' + who() + ' just now. Please try again a little later.'
+        : /sender_removed/.test(why)
+        ? 'This circle is not taking messages from this browser.'
         : "Your message didn't go through. Check your connection and try again.");
     }).then(function () {
       $('n-send').disabled = false; $('n-redo').disabled = false; $('n-send').textContent = 'Send';
