@@ -1,38 +1,36 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { dayLabel } from '../lib/plan';
-import { togetherLine, trailLine, type Step } from '../lib/trail';
+import type { Step } from '../lib/trail';
 import { sessionName, type Words } from '../lib/words';
-import { fonts, useTheme } from './theme';
+import { useTheme } from './theme';
+import { palette } from './tokens';
 
 /**
- * The trail (#43): one step per session, lit once the athlete said how it went. Replaces the
- * calendar and the streak. Tap a step to see that session.
+ * The trail (#43): one step per session, lit once the athlete said how it went. Bigger sessions
+ * are bigger steps. Tap a step to see that session.
  */
-export function Trail(props: { steps: Step[]; words: Words; today: string; selected: string; onPick: (day: string) => void }) {
+export function Trail(props: { steps: Step[]; words: Words; today: string; selected: string | null; onPick: (day: string) => void }) {
   const t = useTheme();
-  const done = props.steps.filter((s) => s.state === 'done').length;
   return (
-    <View testID="trail" style={{ gap: 10 }}>
-      <Text testID="together-head" style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 30, color: t.ink }}>{togetherLine(done)}</Text>
-      <Text testID="trail-line" style={{ fontFamily: fonts.text, fontSize: 17, lineHeight: 25, color: t.muted }}>{trailLine(props.steps)}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-        {props.steps.map(({ session, state }) => {
-          const size = state === 'today' ? 26 : session.kind === 'big' ? 20 : session.kind === 'hard' ? 17 : 14;
-          const picked = session.day === props.selected;
-          return (
-            <Pressable key={session.id} testID={`day-${session.day}`} accessibilityRole="button"
-              accessibilityLabel={`${dayLabel(session.day, props.today)}, ${sessionName(props.words, session.kind)}${state === 'done' ? ', done' : ''}`}
-              accessibilityState={{ selected: picked }} onPress={() => props.onPick(session.day)}
-              hitSlop={6}
-              style={{
+    <View testID="trail" style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 }}>
+      {props.steps.map(({ session, state }) => {
+        const size = session.kind === 'big' ? 24 : session.kind === 'hard' ? 18 : 13;
+        const picked = session.day === props.selected;
+        return (
+          <Pressable key={session.id} testID={`day-${session.day}`} accessibilityRole="button"
+            accessibilityLabel={`${dayLabel(session.day, props.today)}, ${sessionName(props.words, session.kind)}${state === 'done' ? ', done' : ''}`}
+            accessibilityState={{ selected: picked }} onPress={() => props.onPick(session.day)}
+            style={{ width: '10%', height: 40, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: picked ? t.ink : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{
                 width: size, height: size, borderRadius: size / 2,
-                borderWidth: picked ? 3 : 2,
-                borderColor: state === 'past' ? t.line : t.ink,
-                backgroundColor: state === 'done' ? t.ink : state === 'today' ? t.action : 'transparent',
+                backgroundColor: state === 'done' ? palette.sun : state === 'past' ? t.soft : t.ink,
+                opacity: state === 'ahead' ? 0.45 : 1,
               }} />
-          );
-        })}
-      </View>
+            </View>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

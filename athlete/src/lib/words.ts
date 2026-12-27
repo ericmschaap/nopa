@@ -39,7 +39,8 @@ export function sessionName(words: Words, kind: Kind): string {
   return /^(easy|hard|big|light|long)$/i.test(w) ? `${w} one` : w;
 }
 
-/** "an easy run", "a heavy day", "a big one". */
+/** "an easy run", "a heavy day", "a big one"; but plain "intervals", "technique". */
 export function withArticle(name: string): string {
+  if (/[^s]s$|^(technique|training)$/i.test(name)) return name;
   return `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`;
 }

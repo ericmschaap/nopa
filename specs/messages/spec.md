@@ -35,13 +35,14 @@ back, the one brought back longest ago first. Nothing SHALL mention that the day
   THEN one from Anna and Ben's are given out; Anna's next one comes on the next training day.
 
 ### R2 — Open on tap
-A written message SHALL show its text only once tapped; a voice message SHALL play once
+Today SHALL name who is with the athlete, never their words. Tapping Read SHALL open the
+written messages of the day together; a voice message SHALL play once
 tapped, and "Play all" SHALL play the voice ones in a row. Either way it is then opened
 (heard-tracking), for the sender (recording R9) and for the streak.
 
 - GIVEN a written message from Anna
   WHEN the athlete taps Read
-  THEN the text shows and the message is marked opened.
+  THEN the text shows and the message is marked opened, with any others written for today.
 
 ### R3 — Opened messages stay
 Messages opened on a day SHALL stay under that day, to read or play again.

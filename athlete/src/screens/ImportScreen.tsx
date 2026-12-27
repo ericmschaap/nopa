@@ -4,7 +4,8 @@ import { fetchCalendar, importPlan } from '../lib/api';
 import type { Circle } from '../lib/circle';
 import { addDays, isoDay } from '../lib/plan';
 import { calendarAddress, importedLine, planFromEvents, readCalendar } from '../lib/planImport';
-import { Body, Button, Field, Moment, Oops, Title } from '../ui/kit';
+import { Body, Button, Field, Moment, Oops, Page, Title } from '../ui/kit';
+import { fonts } from '../ui/theme';
 
 const WHERE: [string, string][] = [
   ['Garmin Connect', 'on the web: Calendar, the share button, Publish Calendar'],
@@ -79,22 +80,20 @@ export function ImportScreen(props: { circle: Circle; onDone: () => void; onBack
 
   if (done) {
     return (
-      <View style={{ gap: 22 }}>
+      <Page field="cobalt">
         <Title>Your plan is in</Title>
         <Body testID="import-done">{done} Korda guessed which are light, hard or big.</Body>
         <Button label="See your trail" kind="main" onPress={props.onDone} />
-      </View>
+      </Page>
     );
   }
 
   return (
-    <View style={{ gap: 26 }}>
+    <Page field="cobalt">
       <Button label="back" kind="text" onPress={props.onBack} style={{ alignSelf: 'flex-start' }} />
       <View style={{ gap: 10 }}>
         <Title>Bring in your plan</Title>
-        <Body soft>
-          Already have your training in Garmin, TrainingPeaks, Runna or your own calendar? Paste its calendar link. Korda takes the training days up to your goal and puts them on your trail from today. Messages left for a day that drops out stay, for any time.
-        </Body>
+        <Body>Paste the link to your training calendar. The training days up to your goal go on your trail, from today.</Body>
       </View>
       <Field label="Calendar link" value={link} onChangeText={setLink} placeholder="webcal://… or https://…" autoCapitalize="none" autoCorrect={false} keyboardType="url" testID="import-link" />
       {error ? <Oops>{error}</Oops> : null}
@@ -102,9 +101,9 @@ export function ImportScreen(props: { circle: Circle; onDone: () => void; onBack
       {Platform.OS === 'web' ? <Button label="or choose a calendar file (.ics)" kind="text" disabled={busy} onPress={async () => { const text = await pickFile(); if (text !== null) void bringIn(async () => text); }} /> : null}
       <View style={{ gap: 8 }}>
         <Moment>Where to find the link</Moment>
-        {WHERE.map(([app, path]) => <Body key={app} soft><Body>{app}</Body>: {path}</Body>)}
+        {WHERE.map(([app, path]) => <Body key={app}><Body style={{ fontFamily: fonts.strong }}>{app}</Body>: {path}</Body>)}
         <Body soft style={{ marginTop: 6 }}>Korda reads the calendar once and keeps the days, start times and session names, never the link. You choose whether your circle sees the names.</Body>
       </View>
-    </View>
+    </Page>
   );
 }

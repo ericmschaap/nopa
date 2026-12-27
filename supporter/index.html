@@ -11,185 +11,126 @@
 <meta property="og:description" content="Leave a few words for someone working towards a goal. They read them on the morning of a training day.">
 <meta name="twitter:card" content="summary">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,800&display=swap">
-<meta name="theme-color" content="#C9B6FF">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;700&display=swap">
+<meta name="theme-color" content="#F6B62C">
 <link rel="stylesheet" href="tokens.css">
 <style>
-  body { margin: 0; }
-  [hidden] { display: none !important; }
-  /* Layout: a calendar and little else. Dots under a day are messages waiting there.
-     Colours, font and radii come from tokens.css (generated from design/tokens.mjs): the L1 identity. */
+  /* Flat fields: a place on top, one line and one button below. Colours, type and radii come from
+     tokens.css and the drawings from scenes.js, both generated from design/. */
   * { box-sizing: border-box; }
-  body {
-    background: var(--ground); color: var(--ink); font: 400 17px/1.5 var(--font);
-    padding-block: 20px 56px;
-    padding-left: max(22px, env(safe-area-inset-left, 0px));
-    padding-right: max(22px, env(safe-area-inset-right, 0px));
-  }
-  main { max-width: 400px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
-  section.view { display: flex; flex-direction: column; gap: 26px; }
-  .top { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); font-size: .95rem; }
-  .top b { font: 800 1.6rem/1 var(--font); letter-spacing: -.025em; color: var(--ink); }
-  h1 { font: 800 2.5rem/1.05 var(--font); letter-spacing: -.025em; margin: 0; text-wrap: balance; }
+  [hidden] { display: none !important; }
+  body { margin: 0; min-height: 100svh; display: flex; flex-direction: column; font: 500 16px/1.5 var(--text); }
+  main, .view { flex: 1; display: flex; flex-direction: column; }
+  .in { width: 100%; max-width: 444px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;
+    padding-left: max(22px, env(safe-area-inset-left, 0px)); padding-right: max(22px, env(safe-area-inset-right, 0px)); }
+  .page { gap: 22px; padding-block: 24px 48px; }
+  h1 { font: 400 2.9rem/1.14 var(--display); text-transform: uppercase; margin: 0; overflow-wrap: anywhere; }
+  h1.l { font-size: 4.75rem; } h1.m { font-size: 3.5rem; } h1.s { font-size: 2.6rem; } h1.xs { font-size: 2rem; }
   p { margin: 0; }
+  a { color: inherit; }
   .soft { color: var(--muted); }
-  .group { display: flex; flex-direction: column; gap: 10px; }
+  .strong { font-weight: 700; font-size: 1.25rem; line-height: 1.35; letter-spacing: -.01em; }
+  .small { font-size: .9rem; }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
-  .btn { display: block; width: 100%; min-height: 54px; padding: 12px 22px; text-align: center; border: 2px solid var(--ink); border-radius: var(--radius-pill); font-weight: 500; }
-  .btn.main { background: var(--action); color: var(--on-action); border-color: var(--action); }
-  .btn:not(:disabled):hover { filter: brightness(1.05); }
-  .btn.main.red { background: var(--alert); border-color: var(--alert); color: var(--ground); }
+  .btn { display: block; width: 100%; min-height: 48px; padding: 10px 22px; text-align: center; border: 2px solid var(--ink); border-radius: var(--radius-pill); font-weight: 700; }
+  .btn.main { min-height: 58px; background: var(--action); color: var(--on-action); border: 0; font: 400 1.4rem/1.45 var(--display); letter-spacing: .035em; text-transform: uppercase; }
+  .btn.main.red { background: var(--alert); color: var(--ground); }
   .btn:disabled { opacity: .45; cursor: default; }
-  .txt { color: var(--muted); font-size: .95rem; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line); min-height: 44px; }
-  .top .txt { text-decoration: none; }
-  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .txt { color: var(--muted); text-decoration: underline; min-height: 44px; }
+  .txt:disabled { opacity: .5; }
+  .links { display: flex; justify-content: center; gap: 0 26px; flex-wrap: wrap; margin-top: -8px; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
-  /* weeks side by side: one dot per week */
-  .together { display: flex; flex-direction: column; gap: 6px; }
-  .weeks { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
-  .weeks i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--ink); }
-  .weeks i.on { background: var(--ink); }
-  .together b { font: 800 1.6rem/1.15 var(--font); letter-spacing: -.025em; }
+  /* a whole screen: the place, then the field under it */
+  .poster { flex: 1 0 100svh; display: flex; flex-direction: column; }
+  .poster header .in { padding-block: 20px 12px; gap: 2px; }
+  .ends { display: flex; justify-content: space-between; gap: 16px; font-weight: 700; }
+  .place { flex: 1; min-height: 200px; position: relative; overflow: hidden; }
+  .place svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .arch { display: block; width: 100%; height: 30px; margin-top: -30px; margin-bottom: -1px; position: relative; }
+  .under .in { padding-block: 10px 22px; }
 
-  /* the calendar */
-  .coming { display: flex; flex-direction: column; gap: 8px; }
-  .coming .s { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; text-align: left; width: 100%;
-    font: inherit; color: var(--ink); background: var(--soft); border: 0; border-radius: 18px; padding: 12px 16px; cursor: pointer; }
-  .coming .s.today { outline: 2px solid var(--ink); }
-  .coming .s.sel { background: var(--ink); color: var(--ground); }
-  .coming .s .who { color: var(--muted); font-size: .9rem; white-space: nowrap; }
-  .coming .s.sel .who { color: var(--ground); }
-  .cal { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; }
-  .cal .mo { grid-column: 1 / -1; color: var(--muted); font-size: .95rem; padding-bottom: 10px; }
-  .cal .wd { text-align: center; font-size: .78rem; color: var(--muted); padding-bottom: 6px; }
-  .cal .d { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 4px; min-height: 58px; color: var(--muted); }
-  .cal .d .n { width: 32px; height: 32px; line-height: 32px; text-align: center; border-radius: 50%; font-size: 1rem; }
-  .cal .d.has { color: var(--ink); }
-  .cal .d.has .n { font-weight: 500; }
-  .cal .d.today .n { box-shadow: inset 0 0 0 2px var(--ink); }
-  .cal .d.sel .n { background: var(--ink); color: var(--ground); }
-  .cal .d.past { opacity: .4; }
-  .cal .m { display: flex; gap: 3px; height: 8px; align-items: center; }
-  .cal .m i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
-  .cal .m i.none { background: none; box-shadow: inset 0 0 0 1.2px var(--muted); }
-  .cal .m i.heard { background: var(--ink); opacity: .4; }
-  .cal .m span { font-size: .7rem; line-height: 8px; color: var(--ink); }
-  .legend { display: flex; gap: 16px; font-size: .85rem; color: var(--muted); align-items: center; flex-wrap: wrap; }
-  .legend i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); margin-right: 6px; vertical-align: middle; }
-  .legend i.none { background: none; box-shadow: inset 0 0 0 1.2px var(--muted); }
+  .days { display: flex; flex-direction: column; border-top: 2px solid var(--line); }
+  .days .s { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border-bottom: 2px solid var(--line); }
+  .days .s.sel { font-weight: 700; }
+  .days .who { white-space: nowrap; color: var(--muted); font-weight: 500; }
 
-  .day { background: var(--card); color: var(--on-card); border-radius: var(--radius-card); padding: 20px; display: flex; flex-direction: column; gap: 12px; }
-  .day .soft { color: var(--on-card); opacity: .75; }
-  .day .btn:not(.main) { border-color: var(--on-card); }
-  .day b { font: 800 1.6rem/1.15 var(--font); letter-spacing: -.025em; display: block; }
-  .kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .kinds .btn { min-height: 46px; padding: 8px 4px; font-size: .95rem; }
-
-  label { display: block; color: var(--muted); font-size: .95rem; margin-bottom: 6px; }
-  input[type=text], input[type=email], textarea, select { font: inherit; color: var(--ink); width: 100%; background: var(--soft); border: 0; border-radius: var(--radius-field); padding: 12px 16px; min-height: 50px; }
-  textarea { min-height: 140px; resize: vertical; }
-  ::placeholder { color: var(--muted); opacity: .7; }
+  label { display: block; font-weight: 700; font-size: .95rem; margin-bottom: 6px; }
+  input[type=text], input[type=email], textarea { font: 500 17px/1.45 var(--text); color: var(--ink); width: 100%; background: var(--soft); border: 0; border-radius: var(--radius-field); padding: 12px 16px; min-height: 52px; }
+  textarea { min-height: 150px; resize: vertical; }
+  ::placeholder { color: var(--muted); opacity: 1; }
   audio { width: 100%; }
-  .oops { color: var(--alert); }
-  .timer { font: 800 3rem/1 var(--font); letter-spacing: -.025em; text-align: center; font-variant-numeric: tabular-nums; }
-  .week { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
-  .week > div { display: grid; grid-template-columns: 3em 1fr 5.6em; gap: 12px; align-items: center; border-bottom: 1px solid var(--line); min-height: 54px; }
-  .week span { color: var(--muted); font-size: .95rem; }
-  .week select { min-height: 44px; }
-  .week select.rest { color: var(--muted); }
-
-  .stage { text-align: center; padding-block: 56px 40px; display: flex; flex-direction: column; gap: 10px; }
-  .stage .name { font: 800 4rem/1 var(--font); letter-spacing: -.025em; }
-  .stage .calm { font: 800 2.4rem/1.1 var(--font); letter-spacing: -.025em; text-wrap: balance; }
-  .stage .said { font: 500 1.25rem/1.35 var(--font); }
-  .line { position: relative; height: 22px; margin: 0 6px; }
-  .line::before { content: ""; position: absolute; left: 0; right: 0; top: 10px; border-top: 1px solid var(--line); }
-  .line .gone { position: absolute; left: 0; top: 10px; border-top: 1px solid var(--ink); }
-  .line .dot { position: absolute; top: 6px; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: var(--ink); }
-  .line .dot.heard { background: var(--ink); opacity: .4; }
-  .foot { color: var(--muted); font-size: .85rem; text-align: center; border-top: 1px solid var(--line); padding-top: 18px; }
-
-  /* write or say it */
+  .oops { color: var(--alert); font-weight: 700; }
+  .count { font-size: .9rem; text-align: right; }
+  .group { display: flex; flex-direction: column; gap: 10px; }
+  .timer { font: 400 3rem/1 var(--display); text-align: center; font-variant-numeric: tabular-nums; }
   .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .modes .btn { min-height: 50px; }
-  .modes .btn[aria-pressed="true"] { background: var(--ink); color: var(--ground); }
-  .count { color: var(--muted); font-size: .85rem; text-align: right; }
-  .privacy { color: var(--muted); font-size: .9rem; }
-  .pager { display: flex; justify-content: space-between; }
-  .pager .txt { min-height: 36px; }
-  .pager .txt:disabled { visibility: hidden; }
+
   /* what this browser sent */
-  .sent-list { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
-  .sent-list > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); min-height: 52px; }
-  .sent-list .opened { color: var(--ink); }
-  .sent-list .txt { min-height: 36px; }
-  .recruit { border-top: 1px solid var(--line); padding-top: 18px; display: flex; flex-direction: column; gap: 10px; }
-  .recruit a { color: var(--ink); }
-  .sent-list > div.sent { flex-direction: column; align-items: stretch; gap: 6px; padding-block: 12px; }
+  .sent-list > div { border-bottom: 2px solid var(--line); padding-block: 8px; }
+  .sent-list > div:first-child { border-top: 2px solid var(--line); }
   .sent-list .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  .sent-list .back { background: var(--soft); border-radius: var(--radius-field); padding: 10px 14px; }
-  .sent-list .back .txt { text-decoration: underline; }
-  .notice { background: var(--soft); border-radius: var(--radius-field); padding: 12px 16px; }
-  .day a.btn { text-decoration: none; }
-  .day a.btn.main { color: var(--on-action); }
+  .sent-list .back { font-weight: 700; padding-bottom: 8px; }
 </style>
 </head>
-<body>
+<body class="on-sun">
 <main>
-  <div class="top"><b>korda</b></div>
+  <section class="view" id="v-loading"><div class="in page"><p>One moment…</p></div></section>
 
-  <section class="view" id="v-loading"><p class="soft">One moment…</p></section>
-
-  <section class="view" id="v-notfound" hidden>
+  <section class="view" id="v-notfound" hidden><div class="in page">
+    <b class="strong">korda</b>
     <h1>This link doesn't seem to lead anywhere</h1>
-    <p class="soft">It may have been cut short when it was shared. Ask the person who sent it to share it again.</p>
-  </section>
+    <p>It may have been cut short when it was shared. Ask the person who sent it to share it again.</p>
+  </div></section>
 
-  <section class="view" id="v-offline" hidden>
+  <section class="view" id="v-offline" hidden><div class="in page">
     <h1>We couldn't open this just now</h1>
-    <p class="soft">Check your connection and try again.</p>
-    <button class="btn" onclick="location.reload()">Try again</button>
-  </section>
+    <p>Check your connection and try again.</p>
+    <button class="btn main" onclick="location.reload()">Try again</button>
+  </div></section>
 
-  <!-- pick a day -->
+  <!-- whose goal, and one session to be there for -->
   <section class="view" id="v-pick" hidden>
-    <div class="group">
-      <p class="soft" id="p-who"></p>
-      <h1 id="p-name"></h1>
-      <p class="soft" id="p-date"></p>
+    <div class="poster">
+      <header><div class="in">
+        <div class="ends"><span id="p-who"></span><span id="p-date"></span></div>
+        <h1 id="p-name"></h1>
+      </div></header>
+      <div class="place" id="p-place"></div>
+      <svg class="arch" viewBox="0 0 390 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0,30 Q195,-28 390,30 Z"/></svg>
+      <div class="under"><div class="in">
+        <p class="strong" id="p-notice" role="status" hidden></p>
+        <p id="p-yours" hidden>This is your circle, as your people see it. <a id="p-open-app" href="#">Open it in Korda</a></p>
+        <div>
+          <p class="strong" id="p-ask"></p>
+          <p class="soft" id="p-why"></p>
+        </div>
+        <button class="btn main" id="p-go"></button>
+        <div class="links">
+          <button class="txt" id="p-other" aria-expanded="false" aria-controls="p-days">another day</button>
+          <button class="txt" id="p-any">any time</button>
+        </div>
+        <div id="p-days" hidden>
+          <div class="days" id="p-cal"></div>
+          <button class="txt" id="p-more" hidden>more sessions</button>
+        </div>
+      </div></div>
     </div>
-    <p class="notice" id="p-notice" role="status" hidden></p>
-    <div class="day" id="p-yours" hidden>
-      <b>This is your circle</b>
-      <p class="soft">Your people see this page. Your messages, thank-yous and replies are in the app.</p>
-      <a class="btn main" id="p-open-app" href="#">Open it in Korda</a>
-    </div>
-    <p id="p-why"></p>
-    <div class="together" id="p-together"></div>
-    <div class="group" id="p-mine" hidden>
-      <p>What you sent</p>
-      <div class="sent-list" id="p-mine-list"></div>
-      <div class="recruit" id="p-recruit" hidden>
-        <p>Got a goal of your own?</p>
-        <a id="p-own" href="#">Start a circle</a>
+    <div class="on-cream" id="p-rest" hidden><div class="in page">
+      <p class="strong" id="together-head"></p>
+      <div class="group" id="p-mine" hidden>
+        <p class="strong">What you sent</p>
+        <div class="sent-list" id="p-mine-list"></div>
+        <p id="p-recruit" hidden>Got a goal of your own? <a id="p-own" href="#">Start a circle</a></p>
       </div>
-    </div>
-    <div class="group">
-      <p id="p-ask"></p>
-      <div class="coming" id="p-cal"></div>
-      <button class="txt" id="p-more" hidden>more sessions</button>
-    </div>
-    <div class="day" id="p-day" hidden></div>
-    <button class="btn" id="p-any">Or any time</button>
+    </div></div>
   </section>
 
   <!-- the message -->
-  <section class="view" id="v-note" hidden>
-    <button class="txt" id="n-back">back to the sessions</button>
-    <div class="group">
-      <h1 id="n-for"></h1>
-      <p class="soft" id="n-hint"></p>
-    </div>
+  <section class="view" id="v-note" hidden><div class="in page">
+    <button class="txt" id="n-back" style="align-self:flex-start;margin-bottom:-12px">back</button>
+    <h1 id="n-for"></h1>
     <!-- Voice is parked until it can be screened (#41); the recorder below stays for later. -->
     <div class="modes" role="group" aria-label="Write or say it" hidden>
       <button class="btn" id="n-mode-text" aria-pressed="true">Write</button>
@@ -197,7 +138,7 @@
     </div>
     <div class="group" id="n-text">
       <label for="n-body">Your message, up to 280 characters</label>
-      <textarea id="n-body" maxlength="280" placeholder="A few words for the day…"></textarea>
+      <textarea id="n-body" maxlength="280" placeholder="What you'd say if you were there"></textarea>
       <p class="count" id="n-count"></p>
     </div>
     <div class="group" id="n-record" hidden>
@@ -206,42 +147,50 @@
       <p class="soft" id="n-rec-hint">Up to a minute. You can listen before you send.</p>
       <p class="oops" id="n-rec-oops" role="alert" hidden></p>
     </div>
-    <div class="group" id="n-review" hidden style="gap:18px">
+    <div class="group" id="n-review" hidden>
       <p>Have a listen</p>
       <audio id="n-preview" controls></audio>
       <button class="txt" id="n-redo" style="align-self:center">record again</button>
     </div>
-    <div class="group" id="n-finish" style="gap:18px">
+    <div class="group" id="n-finish" style="gap:20px">
       <div><label for="n-first">Your first name</label><input type="text" id="n-first" maxlength="40" autocomplete="given-name"></div>
-      <p class="privacy" id="n-privacy"></p>
       <p class="oops" id="n-send-oops" role="alert" hidden></p>
       <button class="btn main" id="n-send">Send</button>
+      <p class="soft small" id="n-privacy"></p>
     </div>
-  </section>
+  </div></section>
 
-  <!-- sent -->
+  <!-- sent: the free spot is yours now -->
   <section class="view" id="v-sent" hidden>
-    <h1>Thank you</h1>
-    <p id="t-line"></p>
-    <p class="soft" id="t-later"></p>
-    <div class="group" id="t-email" hidden>
-      <label for="t-email-input" id="t-email-ask"></label>
-      <input type="email" id="t-email-input" maxlength="200" autocomplete="email" placeholder="you@example.com">
-      <p class="soft" id="t-email-why">One email, only about this message. Nothing else, ever.</p>
-      <p class="oops" id="t-email-oops" role="alert" hidden></p>
-      <button class="btn" id="t-email-go">Tell me</button>
+    <div class="poster">
+      <header><div class="in"><h1 class="m">Thank you</h1></div></header>
+      <div class="place" id="t-place"></div>
+      <svg class="arch" viewBox="0 0 390 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0,30 Q195,-28 390,30 Z"/></svg>
+      <div class="under"><div class="in">
+        <div>
+          <p class="strong" id="t-line"></p>
+          <p class="soft" id="t-later"></p>
+        </div>
+        <div class="group" id="t-email" hidden>
+          <label for="t-email-input" id="t-email-ask"></label>
+          <input type="email" id="t-email-input" maxlength="200" autocomplete="email" placeholder="you@example.com">
+          <p class="soft small" id="t-email-why">One email, only about this message. Nothing else, ever.</p>
+          <p class="oops" id="t-email-oops" role="alert" hidden></p>
+          <button class="btn" id="t-email-go">Tell me</button>
+        </div>
+        <p id="t-email-done" hidden></p>
+        <button class="btn main" id="t-another">Back</button>
+        <button class="txt" id="t-remove" style="align-self:center;margin-top:-8px">remove my message</button>
+      </div></div>
     </div>
-    <p id="t-email-done" hidden></p>
-    <button class="btn" id="t-another">Back to the sessions</button>
-    <button class="txt" id="t-remove" style="align-self:center">remove my message</button>
-    <div class="recruit">
-      <p>Working towards something yourself?</p>
-      <a id="t-own" href="#">Start your own circle</a>
-    </div>
-    <p class="soft"><a id="t-feedback" href="#" style="color:inherit">Tell us what would make Korda better</a></p>
+    <div class="on-cream"><div class="in page">
+      <p><span class="strong">Working towards something yourself?</span><br><a id="t-own" href="#">Start your own circle</a></p>
+      <p><a id="t-feedback" href="#">Tell us what would make Korda better</a></p>
+    </div></div>
   </section>
 </main>
 <script src="config.js"></script>
+<script src="scenes.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

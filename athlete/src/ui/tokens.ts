@@ -1,29 +1,68 @@
-// Generated from design/tokens.mjs by `npm run tokens`. Do not edit by hand.
-export const colors = {
-  "light": {
-    "ground": "#C9B6FF",
-    "ink": "#24123F",
-    "muted": "#4E3D6E",
-    "line": "#B7A1F7",
-    "soft": "#D9CBFF",
-    "card": "#24123F",
-    "onCard": "#F3EEFF",
-    "action": "#D6F04A",
-    "onAction": "#24123F",
-    "alert": "#8A0F33"
+// Generated from design/ by `npm run tokens`. Do not edit by hand.
+export const palette = {
+  "sun": "#F6B62C",
+  "cobalt": "#2D5BD8",
+  "cream": "#FBF4E2",
+  "ink": "#16161D",
+  "white": "#FFFFFF",
+  "tomato": "#E5482F",
+  "pink": "#F7A8B8",
+  "aqua": "#8FD0F2",
+  "pine": "#2E9E62"
+} as const;
+export const fields = {
+  "sun": {
+    "ground": "#F6B62C",
+    "ink": "#16161D",
+    "muted": "#4A3808",
+    "line": "#D99A12",
+    "soft": "#FFD36B",
+    "action": "#2D5BD8",
+    "onAction": "#FFFFFF",
+    "alert": "#8C1C0A"
   },
-  "dark": {
-    "ground": "#1B0F30",
-    "ink": "#EDE6FF",
-    "muted": "#B7A8D9",
-    "line": "#3A2A5C",
-    "soft": "#2C1B4A",
-    "card": "#2E1C4F",
-    "onCard": "#F3EEFF",
-    "action": "#D6F04A",
-    "onAction": "#24123F",
-    "alert": "#FF8FA3"
+  "cobalt": {
+    "ground": "#2D5BD8",
+    "ink": "#FFFFFF",
+    "muted": "#E3EAFC",
+    "line": "#6C8DE6",
+    "soft": "#2148B4",
+    "action": "#FFFFFF",
+    "onAction": "#2148B4",
+    "alert": "#FFDCD5"
+  },
+  "cream": {
+    "ground": "#FBF4E2",
+    "ink": "#16161D",
+    "muted": "#5E5848",
+    "line": "#E3D8BC",
+    "soft": "#FFFFFF",
+    "action": "#2D5BD8",
+    "onAction": "#FFFFFF",
+    "alert": "#B02A14"
   }
 } as const;
-export const radius = {"card":28,"pill":40,"field":18} as const;
-export const avatar = [["#D6F04A","#24123F"],["#FF9EC7","#24123F"],["#8FD3FF","#24123F"],["#FFB65C","#24123F"],["#7FE3B8","#24123F"],["#FFE45C","#24123F"]] as const;
+export const places = {
+  "run": {
+    "top": "sun",
+    "bottom": "cobalt"
+  },
+  "swim": {
+    "top": "cobalt",
+    "bottom": "sun"
+  },
+  "lift": {
+    "top": "sun",
+    "bottom": "cobalt"
+  },
+  "climb": {
+    "top": "sun",
+    "bottom": "cobalt"
+  },
+  "other": {
+    "top": "sun",
+    "bottom": "cobalt"
+  }
+} as const;
+export const radius = {"card":24,"pill":40,"field":16} as const;
+export const avatar = [["#FFFFFF","#16161D"],["#F7A8B8","#16161D"],["#8FD0F2","#16161D"],["#FFE08A","#16161D"],["#B7E3C8","#16161D"],["#FFC2A3","#16161D"]] as const;

@@ -17,7 +17,7 @@ export function KeptOut(props: {
 }) {
   const t = useTheme();
   if (props.hidden.length === 0 && props.removed.length === 0) return null;
-  const row = { borderTopWidth: 1, borderTopColor: t.line, paddingVertical: 10, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12 };
+  const row = { borderTopWidth: 2, borderTopColor: t.line, paddingVertical: 10, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12 };
   const name = { flex: 1, fontFamily: fonts.text, fontSize: 16, color: t.ink };
   return (
     <View testID="kept-out" style={{ gap: 8 }}>
@@ -72,9 +72,9 @@ export function Held(props: {
   return (
     <View testID="held" style={{ gap: 6 }}>
       {props.held.map((n) => (
-        <View key={n.id} testID={`held-${n.id}`} style={{ borderTopWidth: 1, borderTopColor: t.line, paddingTop: 10, gap: 2 }}>
-          <Body soft>A message from {n.sender_name} is waiting for you to decide: {WHY[n.held_reason!]}.</Body>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, justifyContent: 'center' }}>
+        <View key={n.id} testID={`held-${n.id}`} style={{ borderTopWidth: 2, borderTopColor: t.line, paddingTop: 10, gap: 2 }}>
+          <Body>A message from {n.sender_name} is waiting for you to decide: {WHY[n.held_reason!]}.</Body>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18 }}>
             <Button label="show it" kind="text" disabled={props.busy} onPress={() => props.onShow(n)} />
             <Button label="remove it" kind="text" disabled={props.busy} onPress={() => props.onRemove(n)} />
             <Button label={`remove ${n.sender_name}`} kind="text" disabled={props.busy} onPress={() => props.onRemoveSender(n)} />

@@ -22,7 +22,8 @@ Core loop first, look last, so design can't hold up the build. Hours are Eric's 
 - [ ] #48 Circle page: who sees what, reactions, removal — 2.5 h
 - [ ] #49 Comments on Done posts — 2.5 h
 - [ ] #50 Private recognition: count, band, star — 2 h
-- [ ] #51 Pick the Korda look: fonts, colours, figures — `design`, `needs-eric` — 2 h
+- [x] #51 The Korda look: Anton and Inter, sun yellow and cobalt, a place per sport with a small
+      figure; in the app, the supporter page and the website — `design` — 2 h
 
 ## Before the beta
 

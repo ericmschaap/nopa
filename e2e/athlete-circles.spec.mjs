@@ -3,7 +3,7 @@
 import { expect, test } from '@playwright/test';
 import { ATHLETE_URL, SUPPORTER_URL } from './local.mjs';
 import { admin, day, sendText } from './helpers.mjs';
-import { athleteWithCircle, createCircle, freeDayOffset, pickDay } from './ui.mjs';
+import { athleteWithCircle, createCircle, pickDay, refresh, tab } from './ui.mjs';
 
 test('circles R2: a fresh install lands in the app with no login', async ({ page }) => {
   await page.goto(ATHLETE_URL);
@@ -17,13 +17,8 @@ test('circles R1 + plan R1 + share-links R1: a goal, a usual week, a trail and a
   await expect(page.getByRole('heading', { name: 'Your usual week' })).toBeVisible();
   await page.getByRole('button', { name: 'Make my trail' }).click();
 
-  await expect(page.getByRole('heading', { name: 'My first 10K' })).toBeVisible();
-  await expect(page.getByText('13 June 2027')).toBeVisible();
-  await expect(page.getByTestId('together-head')).toHaveText('Your first session together is the next one.');
-  // Today comes first; nothing is waiting yet.
-  await expect(page.getByTestId('today')).toContainText('Today');
-  await expect(page.getByTestId('waiting')).toContainText(/Messages people leave for today show up here|A rest day/);
-
+  // First thing after making a goal: the link to send.
+  await expect(page.getByRole('heading', { name: 'Your circle' })).toBeVisible();
   const link = await page.getByTestId('share-link').innerText();
   expect(link).toMatch(new RegExp(`^${SUPPORTER_URL}/\\?c=[0-9a-f]{20}$`));
   const [circle] = (await admin(`/rest/v1/circles?share_token=eq.${new URL(link).searchParams.get('c')}`)).json;
@@ -36,6 +31,14 @@ test('circles R1 + plan R1 + share-links R1: a goal, a usual week, a trail and a
   await page.getByRole('button', { name: 'Send your link' }).click();
   await expect(page.getByRole('button', { name: 'Link copied' })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+
+  // Today: the goal, its date, and nothing waiting yet.
+  await tab(page, 'Today');
+  await expect(page.getByRole('heading', { name: 'My first 10K' })).toBeVisible();
+  await expect(page.getByText('13 June')).toBeVisible();
+  await expect(page.getByTestId('waiting')).toContainText(/Messages for today show up here|A rest day/);
+  await tab(page, 'Trail');
+  await expect(page.getByTestId('together-head')).toHaveText('Your first session together is the next one.');
 
   // And the link really opens this goal for a supporter.
   const supporter = await context.newPage();
@@ -61,10 +64,10 @@ test('circles R1: a missing first name, goal or date, a wrong date or a past dat
 
 test('circles R3: several goals for one athlete, kept across launches, invisible to another athlete', async ({ page, browser }) => {
   const first = await athleteWithCircle(page, { name: 'A first 10K' });
-  await page.getByRole('button', { name: 'another goal' }).click();
+  await tab(page, 'More');
+  await page.getByRole('button', { name: 'Another goal' }).click();
   await createCircle(page, { name: 'Ride to the coast', date: ['1', '7', '2027'] });
   await page.getByRole('button', { name: 'Make my trail' }).click();
-  await expect(page.getByRole('heading', { name: 'Ride to the coast' })).toBeVisible();
   expect(await page.getByTestId('share-link').innerText()).not.toBe(first.link);
 
   // Relaunch: same athlete, same goals.
@@ -72,8 +75,10 @@ test('circles R3: several goals for one athlete, kept across launches, invisible
   await expect(page.getByRole('button', { name: 'Open A first 10K' })).toBeVisible();
   await page.getByRole('button', { name: 'Open Ride to the coast' }).click();
   await expect(page.getByRole('heading', { name: 'Ride to the coast' })).toBeVisible();
-  await page.getByRole('button', { name: 'all your goals' }).click();
+  await tab(page, 'More');
+  await page.getByRole('button', { name: 'All your goals' }).click();
   await page.getByRole('button', { name: 'Open A first 10K' }).click();
+  await tab(page, 'Circle');
   await expect(page.getByTestId('share-link')).toHaveText(first.link);
 
   // Another athlete on another phone sees none of it.
@@ -85,6 +90,7 @@ test('circles R3: several goals for one athlete, kept across launches, invisible
 
 test('#43: the trail has a step per session; tap one to see it, and take it off', async ({ page }) => {
   const { circle, sessions } = await athleteWithCircle(page, { plan: [[2, 'hard', 45], [4, 'big', 90]] });
+  await tab(page, 'Trail');
   await expect(page.getByTestId('trail-line')).toHaveText('2 steps on the trail');
   await pickDay(page, 2);
   await expect(page.getByTestId('day-detail')).toContainText('a hard one');
@@ -98,10 +104,13 @@ test('#43: the trail has a step per session; tap one to see it, and take it off'
 test('#43: the sport sets the session words, and the athlete can rename them', async ({ page }) => {
   const { circle } = await athleteWithCircle(page, { plan: [[0, 'big', 90]] });
   await expect(page.getByTestId('today')).toContainText('Today, a big one');
-  await page.getByRole('button', { name: 'change the sport or the words' }).click();
+  await tab(page, 'Trail');
+  await page.getByRole('button', { name: 'Change the sport or the words' }).click();
   await page.getByRole('button', { name: 'Running' }).click();
   await page.getByLabel('A big session').fill('Sunday long run');
   await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByTestId('session-words')).toHaveCount(0);
+  await tab(page, 'Today');
   await expect(page.getByTestId('today')).toContainText('Today, a Sunday long run');
   const [row] = (await admin(`/rest/v1/circles?id=eq.${circle.id}&select=sport,session_words`)).json;
   expect(row).toEqual({ sport: 'run', session_words: { big: 'Sunday long run' } });
@@ -111,7 +120,9 @@ test('#42: How did it go? A photo and a line, with who backed the session', asyn
   const { circle, sessions } = await athleteWithCircle(page, { plan: [[0, 'hard', 45]] });
   await sendText(circle, 'Anna', 'Go well!', { sessionId: sessions[0].id });
   await sendText(circle, 'Ben', 'You have this.', { sessionId: sessions[0].id });
-  await page.getByRole('button', { name: 'look for new messages' }).click();
+  await refresh(page);
+  await page.getByRole('button', { name: 'Read', exact: true }).click();
+  await tab(page, 'Today');
   await page.getByTestId('how-did-it-go').click();
   await expect(page.getByTestId('post-send')).toBeDisabled();
   const png = await page.evaluate(() => {
@@ -133,21 +144,21 @@ test('#42: How did it go? A photo and a line, with who backed the session', asyn
   expect((await admin(`/rest/v1/sessions?id=eq.${sessions[0].id}&select=done_at`)).json[0].done_at).toBeTruthy();
 
   await page.getByRole('button', { name: 'take this post down' }).click();
-  await expect(page.getByTestId('how-did-it-go')).toBeVisible();
-  expect((await admin(`/rest/v1/posts?circle_id=eq.${circle.id}`)).json).toHaveLength(0);
+  await expect(page.getByTestId('post-composer')).toBeVisible();
+  await expect.poll(async () => (await admin(`/rest/v1/posts?circle_id=eq.${circle.id}`)).json.length).toBe(0);
 });
 
 test('#42: a line alone is fine; Not today tells no one; a late post from a past day', async ({ page }) => {
   const { circle, sessions } = await athleteWithCircle(page, { plan: [[-1, 'light', 30], [0, 'big', 90]] });
   await page.getByTestId('not-today').click();
-  await expect(page.getByTestId('not-today-set')).toContainText('Not today');
+  await expect(page.getByTestId('waiting')).toContainText('Not today');
   expect((await admin(`/rest/v1/sessions?id=eq.${sessions[1].id}&select=not_today_at`)).json[0].not_today_at).toBeTruthy();
 
   await pickDay(page, -1);
-  await page.getByTestId('day-detail').getByTestId('how-did-it-go').click();
+  await page.getByTestId('day-post').click();
   await page.getByLabel(/A line, if you like/).fill('Pool. No photos allowed.');
   await page.getByTestId('post-send').click();
-  await expect(page.getByTestId('day-detail').getByTestId('post-line')).toHaveText('Pool. No photos allowed.');
+  await expect(page.getByTestId('post-line')).toHaveText('Pool. No photos allowed.');
   const [post] = (await admin(`/rest/v1/posts?circle_id=eq.${circle.id}`)).json;
   expect(post).toMatchObject({ session_id: sessions[0].id, photo_path: null });
 });
@@ -157,7 +168,8 @@ test('plan R1: the usual week can be changed later', async ({ page }) => {
   const mondays = async () => (await admin(`/rest/v1/sessions?circle_id=eq.${circle.id}`)).json.filter((s) => new Date(s.day + 'T00:00:00Z').getUTCDay() === 1);
   expect(await mondays()).toHaveLength(0);
 
-  await page.getByRole('button', { name: 'set your usual week' }).click();
+  await tab(page, 'Trail');
+  await page.getByRole('button', { name: 'Set your usual week' }).click();
   await page.getByRole('button', { name: 'Mon: rest' }).click();              // rest -> light
   await page.getByRole('button', { name: 'Mon length: 30 min' }).click();     // 30 -> 45 min
   await page.getByRole('button', { name: 'Tue: hard one' }).click();          // hard -> big
@@ -181,7 +193,8 @@ function trainingCalendar() {
 
 test('plan R6: bring in a plan from a calendar file, in one tap', async ({ page }) => {
   const { circle } = await athleteWithCircle(page);
-  await page.getByRole('button', { name: 'bring in your plan from a calendar' }).click();
+  await tab(page, 'Trail');
+  await page.getByRole('button', { name: 'Bring in your plan from a calendar' }).click();
   await expect(page.getByRole('heading', { name: 'Bring in your plan' })).toBeVisible();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'or choose a calendar file (.ics)' }).click();
@@ -200,7 +213,8 @@ test('plan R6: bring in a plan from a calendar link, and say so when a link is n
     body.ics ? { status: 200, contentType: 'application/json', body: JSON.stringify(body) } : { status: 422, contentType: 'application/json', body: JSON.stringify(body) },
   ));
   const { circle } = await athleteWithCircle(page);
-  await page.getByRole('button', { name: 'bring in your plan from a calendar' }).click();
+  await tab(page, 'Trail');
+  await page.getByRole('button', { name: 'Bring in your plan from a calendar' }).click();
 
   await page.getByTestId('import-link').fill('https://example.com/not-a-calendar');
   body = { error: 'not_a_calendar' };

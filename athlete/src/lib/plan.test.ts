@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { wordsFor } from './words.ts';
 import {
-  addDays, calendarDays, closedFor, dayLabel, cameBack, dotsByDay, howLong, monthsShown, notesForSession, openedOn, openNow, sessionPhrase,
+  addDays, calendarDays, closedFor, dayLabel, cameBack, dotsByDay, howLong, monthsShown, nextSession, notesForSession, openedOn, openNow, sessionPhrase, withYouLine,
   type PlanNote, type PlanSession,
 } from './plan.ts';
 
@@ -91,4 +91,16 @@ test('#40: a loved message comes back on a quiet day, shown apart until it is op
   const other = { ...note('other', null, '2026-11-01T10:00:00Z', '2026-11-02T08:00:00Z', '2026-11-02'), resurfaced_on: addDays(today, -7) };
   assert.deepEqual(cameBack([back, other], today).map((n) => n.id), ['loved']);
   assert.deepEqual(openNow([], [back], today), [], 'already opened, so not waiting');
+});
+
+test('who is with you today: each person once, long lists shortened', () => {
+  assert.equal(withYouLine([]), '');
+  assert.equal(withYouLine(['Anna']), 'Anna is with you today.');
+  assert.equal(withYouLine(['Anna', ' anna ', 'Ben']), 'Anna and Ben are with you today.');
+  assert.equal(withYouLine(['Anna', 'Ben', 'Mum', 'Jo', 'Lea']), 'Anna, Ben and 3 others are with you today.');
+});
+
+test('the next session is the first one after today', () => {
+  assert.equal(nextSession([s('c', '2026-12-03'), s('a', today), s('b', '2026-11-28')], today)?.id, 'b');
+  assert.equal(nextSession([s('a', today)], today), null);
 });

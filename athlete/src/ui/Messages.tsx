@@ -4,15 +4,14 @@ import type { NoteRow, ReplyRow } from '../lib/api';
 import { Avatar } from './Avatar';
 import { ThankReply } from './ThankReply';
 import { playClip, type Clip } from '../lib/clip';
-import { Body, Button, Oops } from './kit';
+import { Button, Moment, Oops } from './kit';
 import { fonts, useTheme } from './theme';
-import { radius } from './tokens';
 
 const mmss = (ms: number) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 /**
- * Messages as plum cards with the sender's avatar. A written one opens on tap, a voice one plays on tap. Opening either
- * counts as opened (for the sender and for the streak).
+ * Messages one under the other: who, and their words. The athlete got here by tapping Read, so
+ * written ones are open (and count as opened for the sender); a voice one plays on tap.
  */
 export function Messages(props: {
   notes: NoteRow[];
@@ -28,14 +27,21 @@ export function Messages(props: {
   onRemoveSender: (note: NoteRow) => Promise<void>;
 }) {
   const t = useTheme();
-  const [read, setRead] = useState<Set<string>>(new Set());
   const [playing, setPlaying] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const clip = useRef<Clip | null>(null);
   const queue = useRef<NoteRow[]>([]);
+  const told = useRef<Set<string>>(new Set());
 
   useEffect(() => () => clip.current?.stop(), []);
+  useEffect(() => {
+    for (const n of props.notes) {
+      if (n.kind !== 'text' || n.heard_at || told.current.has(n.id)) continue;
+      told.current.add(n.id);
+      props.onOpened(n);
+    }
+  }, [props.notes]);
 
   async function play(n: NoteRow, rest: NoteRow[] = []) {
     clip.current?.stop();
@@ -62,54 +68,44 @@ export function Messages(props: {
     void action(n).catch(() => setError("That didn't work. Check your connection and try again."));
   }
   function stop() { queue.current = []; clip.current?.stop(); setPlaying(null); }
-  function open(n: NoteRow) {
-    setRead((r) => new Set(r).add(n.id));
-    if (!n.heard_at) props.onOpened(n);
-  }
 
   const voices = props.notes.filter((n) => n.kind === 'voice');
   return (
-    <View style={{ gap: 0 }}>
+    <View style={{ gap: 28 }}>
       {voices.length > 1 ? (
-        <Button label={playing ? 'Stop' : `Play all ${voices.length} voice messages`} onPress={() => (playing ? stop() : play(voices[0], voices.slice(1)))}
-          style={{ marginBottom: 14 }} />
+        <Button label={playing ? 'Stop' : `Play all ${voices.length} voice messages`} onPress={() => (playing ? stop() : play(voices[0], voices.slice(1)))} />
       ) : null}
-      {props.notes.map((n) => {
-        const shown = n.kind === 'text' && (read.has(n.id) || !!n.heard_at);
-        return (
-          <View key={n.id} testID={`card-${n.id}`} style={{ backgroundColor: t.card, borderRadius: radius.card, padding: 16, marginBottom: 12, gap: 12 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <Avatar name={n.sender_name} size={44} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 26, letterSpacing: -0.4, color: t.onCard }}>{n.sender_name}</Text>
-                <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: n.heard_at ? t.onCard : t.action, opacity: n.heard_at ? 0.7 : 1 }}>
-                  {n.kind === 'voice' ? `voice · ${mmss(n.duration_ms ?? 0)}` : 'written'}{n.heard_at ? '' : ' · new'}
-                </Text>
+      {props.notes.map((n) => (
+        <View key={n.id} testID={`card-${n.id}`} style={{ gap: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Avatar name={n.sender_name} size={44} />
+            <Text style={{ flex: 1, fontFamily: fonts.strong, fontSize: 17, color: t.ink }}>
+              {n.sender_name}{n.kind === 'voice' ? ` · ${mmss(n.duration_ms ?? 0)}` : ''}
+            </Text>
+          </View>
+          {n.kind === 'text' ? (
+            <Text testID={`body-${n.id}`} style={{ fontFamily: fonts.strong, fontSize: 24, lineHeight: 32, letterSpacing: -0.3, color: t.ink }}>{n.body}</Text>
+          ) : (
+            <Button label={playing === n.id ? 'Stop' : n.heard_at ? 'Play again' : 'Play'} kind={n.heard_at ? 'plain' : 'main'}
+              onPress={() => (playing === n.id ? stop() : play(n))} />
+          )}
+          {n.heard_at ? (
+            <ThankReply circleId={props.circleId} note={n} reply={props.replies[n.id] ?? null} onChanged={props.onReplied}
+              more={confirm === n.id ? null : () => setConfirm(n.id)} />
+          ) : confirm === n.id ? null : <Button label="hide or remove" kind="text" onPress={() => setConfirm(n.id)} style={{ alignSelf: 'flex-start' }} />}
+          {confirm === n.id ? (
+            <View testID={`choices-${n.id}`}>
+              <Moment>Not for you right now?</Moment>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18 }}>
+                <Button label="hide it" kind="text" onPress={() => choose(n, props.onHide)} />
+                <Button label="remove it" kind="text" onPress={() => choose(n, props.onRemove)} />
+                <Button label={`remove ${n.sender_name} from your circle`} kind="text" onPress={() => choose(n, props.onRemoveSender)} />
+                <Button label="keep it" kind="text" onPress={() => setConfirm(null)} />
               </View>
             </View>
-            {n.kind === 'text' ? (
-              shown ? <Body testID={`body-${n.id}`} style={{ color: t.onCard }}>{n.body}</Body> : <Button label="Read" kind="main" onPress={() => open(n)} />
-            ) : (
-              <Button label={playing === n.id ? 'Stop' : n.heard_at ? 'Play again' : 'Play'} kind={n.heard_at ? 'plain' : 'main'} onCard
-                onPress={() => (playing === n.id ? stop() : play(n))} />
-            )}
-            {n.heard_at ? <ThankReply circleId={props.circleId} note={n} reply={props.replies[n.id] ?? null} onChanged={props.onReplied} /> : null}
-            {confirm === n.id ? (
-              <View testID={`choices-${n.id}`} style={{ gap: 2, alignItems: 'center' }}>
-                <Body style={{ color: t.onCard }}>Not for you right now?</Body>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, justifyContent: 'center' }}>
-                  <Button label="hide it" kind="text" onCard onPress={() => choose(n, props.onHide)} />
-                  <Button label="remove it" kind="text" onCard onPress={() => choose(n, props.onRemove)} />
-                  <Button label={`remove ${n.sender_name} from your circle`} kind="text" onCard onPress={() => choose(n, props.onRemoveSender)} />
-                  <Button label="keep it" kind="text" onCard onPress={() => setConfirm(null)} />
-                </View>
-              </View>
-            ) : (
-              <Button label="hide or remove" kind="text" onCard onPress={() => setConfirm(n.id)} style={{ minHeight: 32 }} />
-            )}
-          </View>
-        );
-      })}
+          ) : null}
+        </View>
+      ))}
       {error ? <Oops>{error}</Oops> : null}
     </View>
   );

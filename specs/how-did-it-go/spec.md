@@ -38,7 +38,7 @@ held messages SHALL not count. Nothing SHALL name who was not there.
 
 ### R4 — Not today
 "Not today" SHALL be one tap, ask no reason and tell no one. Posting later SHALL clear it, and
-a session that has a post cannot be marked "not today".
+a session that has a post cannot be marked "not today". It is offered on Today only.
 
 ### R5 — Late posts and taking a post down
 The athlete SHALL be able to post for a past session from its step on the trail, and to take a

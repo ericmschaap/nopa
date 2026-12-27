@@ -1,12 +1,12 @@
-/* Generated from design/tokens.mjs by `npm run tokens`. Do not edit by hand. */
+/* Generated from design/ by `npm run tokens`. Do not edit by hand. */
 :root {
-  --ground: #C9B6FF; --ink: #24123F; --muted: #4E3D6E; --line: #B7A1F7; --soft: #D9CBFF; --card: #24123F; --on-card: #F3EEFF; --action: #D6F04A; --on-action: #24123F; --alert: #8A0F33;
-  --font: "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --radius-card: 28px; --radius-pill: 40px; --radius-field: 18px;
-  --avatar-1: #D6F04A; --on-avatar-1: #24123F; --avatar-2: #FF9EC7; --on-avatar-2: #24123F; --avatar-3: #8FD3FF; --on-avatar-3: #24123F; --avatar-4: #FFB65C; --on-avatar-4: #24123F; --avatar-5: #7FE3B8; --on-avatar-5: #24123F; --avatar-6: #FFE45C; --on-avatar-6: #24123F;
+  --sun: #F6B62C; --cobalt: #2D5BD8; --cream: #FBF4E2; --ink: #16161D; --white: #FFFFFF; --tomato: #E5482F; --pink: #F7A8B8; --aqua: #8FD0F2; --pine: #2E9E62;
+  --display: "Anton", Impact, "Arial Narrow", sans-serif;
+  --text: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius-card: 24px; --radius-pill: 40px; --radius-field: 16px;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --ground: #1B0F30; --ink: #EDE6FF; --muted: #B7A8D9; --line: #3A2A5C; --soft: #2C1B4A; --card: #2E1C4F; --on-card: #F3EEFF; --action: #D6F04A; --on-action: #24123F; --alert: #FF8FA3; color-scheme: dark; }
-}
-:root[data-theme="dark"] { --ground: #1B0F30; --ink: #EDE6FF; --muted: #B7A8D9; --line: #3A2A5C; --soft: #2C1B4A; --card: #2E1C4F; --on-card: #F3EEFF; --action: #D6F04A; --on-action: #24123F; --alert: #FF8FA3; color-scheme: dark; }
+/* A field sets the roles for everything on it. */
+.on-sun { --ground: #F6B62C; --ink: #16161D; --muted: #4A3808; --line: #D99A12; --soft: #FFD36B; --action: #2D5BD8; --on-action: #FFFFFF; --alert: #8C1C0A; background: var(--ground); color: var(--ink); }
+.on-cobalt { --ground: #2D5BD8; --ink: #FFFFFF; --muted: #E3EAFC; --line: #6C8DE6; --soft: #2148B4; --action: #FFFFFF; --on-action: #2148B4; --alert: #FFDCD5; background: var(--ground); color: var(--ink); }
+.on-cream { --ground: #FBF4E2; --ink: #16161D; --muted: #5E5848; --line: #E3D8BC; --soft: #FFFFFF; --action: #2D5BD8; --on-action: #FFFFFF; --alert: #B02A14; background: var(--ground); color: var(--ink); }

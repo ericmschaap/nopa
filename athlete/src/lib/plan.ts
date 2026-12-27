@@ -158,3 +158,21 @@ export function dotsByDay(sessions: PlanSession[], notes: PlanNote[], today: str
 export function waitingLine(n: number): string {
   return n === 0 ? 'No one has left a message here yet.' : n === 1 ? 'One message is waiting for you.' : `${n} messages are waiting for you.`;
 }
+
+/** Each person once, as they first wrote their name. */
+export function uniqueNames(names: string[]): string[] {
+  const seen = new Map<string, string>();
+  for (const n of names) { const name = n.trim(), key = name.toLocaleLowerCase(); if (name && !seen.has(key)) seen.set(key, name); }
+  return [...seen.values()];
+}
+/** "Anna is with you today." The names show before the words are opened (019). */
+export function withYouLine(names: string[]): string {
+  const who = uniqueNames(names);
+  if (who.length === 0) return '';
+  const list = who.length <= 3 ? nameList(who) : `${who.slice(0, 2).join(', ')} and ${who.length - 2} others`;
+  return `${list} ${who.length === 1 ? 'is' : 'are'} with you today.`;
+}
+/** The next session after today, if there is one. */
+export function nextSession<S extends PlanSession>(sessions: S[], today: string): S | null {
+  return sessions.filter((s) => s.day > today).sort((a, b) => a.day.localeCompare(b.day))[0] ?? null;
+}

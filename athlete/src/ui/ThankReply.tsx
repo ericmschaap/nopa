@@ -14,7 +14,7 @@ const MAX_REPLY_CHARS = 500;
  * Only the person who sent the message sees it, on their link, and in their email if they asked.
  * Optional, never counted.
  */
-export function ThankReply(props: { circleId: string; note: NoteRow; reply: ReplyRow | null; onChanged: () => void }) {
+export function ThankReply(props: { circleId: string; note: NoteRow; reply: ReplyRow | null; onChanged: () => void; /** Opens "hide or remove"; null while it is open. */ more: (() => void) | null }) {
   const t = useTheme();
   const { note } = props;
   const [thanked, setThanked] = useState(!!note.thanked_at);
@@ -59,25 +59,24 @@ export function ThankReply(props: { circleId: string; note: NoteRow; reply: Repl
     } finally { setRec(null); }
   }
 
-  const onCard = { color: t.onCard };
   return (
     <View style={{ gap: 10 }} testID={`thank-${note.id}`}>
-      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+      <View style={{ flexDirection: 'row', columnGap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
         <Pressable accessibilityRole="button" accessibilityState={{ selected: thanked }} accessibilityLabel={thanked ? `You thanked ${first}` : `Thank ${first}`}
           testID={`heart-${note.id}`} onPress={toggleHeart}
-          style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 2, borderColor: thanked ? t.action : t.onCard,
-            backgroundColor: thanked ? t.action : 'transparent', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: fonts.medium, fontSize: 16, color: thanked ? t.onAction : t.onCard }}>{thanked ? '♥ Thanked' : `♥ Thank ${first}`}</Text>
+          style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: thanked ? t.action : t.soft, justifyContent: 'center' }}>
+          <Text style={{ fontFamily: fonts.strong, fontSize: 16, color: thanked ? t.onAction : t.ink }}>{thanked ? '♥ Thanked' : `♥ Thank ${first}`}</Text>
         </Pressable>
-        {!reply && mode === 'closed' ? <Button label="reply" kind="text" onCard onPress={() => setMode('write')} style={{ minHeight: 44, alignSelf: 'auto' }} /> : null}
+        {!reply && mode === 'closed' ? <Button label="reply" kind="text" onPress={() => setMode('write')} style={{ minHeight: 44, alignSelf: 'auto' }} /> : null}
+        {props.more && mode === 'closed' ? <Button label="hide or remove" kind="text" onPress={props.more} style={{ alignSelf: 'auto', marginLeft: 'auto' }} /> : null}
       </View>
 
       {reply && mode === 'closed' ? (
         <View style={{ gap: 2 }} testID={`reply-${note.id}`}>
-          <Body style={{ ...onCard, opacity: 0.8 }}>{reply.kind === 'text' ? `You replied: “${reply.body}”` : 'You replied with a voice message.'}</Body>
-          <View style={{ flexDirection: 'row', gap: 16, justifyContent: 'center' }}>
-            <Button label="change reply" kind="text" onCard onPress={() => setMode('write')} style={{ minHeight: 32 }} />
-            <Button label="remove reply" kind="text" onCard disabled={busy}
+          <Body soft>{reply.kind === 'text' ? `You replied: “${reply.body}”` : 'You replied with a voice message.'}</Body>
+          <View style={{ flexDirection: 'row', gap: 16 }}>
+            <Button label="change reply" kind="text" onPress={() => setMode('write')} style={{ minHeight: 32 }} />
+            <Button label="remove reply" kind="text" disabled={busy}
               onPress={() => send(() => removeReply(note.id), null)} style={{ minHeight: 32 }} />
           </View>
         </View>
@@ -86,13 +85,13 @@ export function ThankReply(props: { circleId: string; note: NoteRow; reply: Repl
       {mode === 'write' ? (
         <View style={{ gap: 8 }}>
           <TextInput accessibilityLabel={`Reply to ${first}`} testID={`reply-input-${note.id}`} multiline maxLength={MAX_REPLY_CHARS} value={text} onChangeText={setText}
-            placeholder={`A few words back to ${first}`} placeholderTextColor={t.onCard}
-            style={{ fontFamily: fonts.text, fontSize: 17, color: t.onCard, borderWidth: 2, borderColor: t.onCard, borderRadius: radius.field, padding: 12, minHeight: 80 }} />
+            placeholder={`A few words back to ${first}`} placeholderTextColor={t.muted}
+            style={{ fontFamily: fonts.text, fontSize: 17, color: t.ink, backgroundColor: t.soft, borderRadius: radius.field, padding: 12, minHeight: 80 }} />
           <Button label={busy ? 'Sending…' : 'Send reply'} kind="main" disabled={busy || !text.trim()}
             onPress={() => send(() => replyWithText(note.id, text.trim()), { note_id: note.id, kind: 'text', body: text.trim(), audio_path: null, duration_ms: null })} />
-          <View style={{ flexDirection: 'row', gap: 16, justifyContent: 'center' }}>
-            {canRecord() ? <Button label="say it instead" kind="text" onCard onPress={() => setMode('record')} style={{ minHeight: 32 }} /> : null}
-            <Button label="never mind" kind="text" onCard onPress={() => setMode('closed')} style={{ minHeight: 32 }} />
+          <View style={{ flexDirection: 'row', gap: 16 }}>
+            {canRecord() ? <Button label="say it instead" kind="text" onPress={() => setMode('record')} style={{ minHeight: 32 }} /> : null}
+            <Button label="never mind" kind="text" onPress={() => setMode('closed')} style={{ minHeight: 32 }} />
           </View>
         </View>
       ) : null}
@@ -105,15 +104,15 @@ export function ThankReply(props: { circleId: string; note: NoteRow; reply: Repl
               <Button label={busy ? 'Sending…' : 'Send voice reply'} kind="main" disabled={busy}
                 onPress={() => send(() => replyWithVoice(props.circleId, note.id, voice.wav, voice.durationMs),
                   { note_id: note.id, kind: 'voice', body: null, audio_path: '', duration_ms: voice.durationMs })} />
-              <Button label="record again" kind="text" onCard onPress={() => { audio.current?.pause(); setVoice(null); }} style={{ minHeight: 32 }} />
+              <Button label="record again" kind="text" onPress={() => { audio.current?.pause(); setVoice(null); }} style={{ minHeight: 32 }} />
             </>
           ) : (
             <>
               <Button label={rec ? 'Stop' : 'Record'} kind="main" onPress={record} />
-              <Body style={{ ...onCard, opacity: 0.8, textAlign: 'center' }}>Up to {MAX_REPLY_SECONDS} seconds.</Body>
+              <Body soft style={{ textAlign: 'center' }}>Up to {MAX_REPLY_SECONDS} seconds.</Body>
             </>
           )}
-          <Button label="write instead" kind="text" onCard onPress={() => { rec?.stop(); setVoice(null); setMode('write'); }} style={{ minHeight: 32 }} />
+          <Button label="write instead" kind="text" onPress={() => { rec?.stop(); setVoice(null); setMode('write'); }} style={{ minHeight: 32 }} />
         </View>
       ) : null}
       {error ? <Oops>{error}</Oops> : null}

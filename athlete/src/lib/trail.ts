@@ -32,3 +32,9 @@ export function trailLine(steps: Step[]): string {
   if (left === 0) return 'The whole trail walked';
   return left === 1 ? '1 step to go' : `${left} steps to go`;
 }
+
+/** How far along the trail is, 0 to 1: steps walked, whether or not the athlete said how they went. */
+export function trailShare(steps: Step[]): number {
+  if (steps.length === 0) return 0;
+  return steps.filter((s) => s.state === 'done' || s.state === 'past').length / steps.length;
+}

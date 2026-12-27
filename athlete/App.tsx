@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, SafeAreaView, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, SafeAreaView, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
-import { BricolageGrotesque_400Regular } from '@expo-google-fonts/bricolage-grotesque/400Regular';
-import { BricolageGrotesque_500Medium } from '@expo-google-fonts/bricolage-grotesque/500Medium';
-import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold';
+import { Anton_400Regular } from '@expo-google-fonts/anton/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { Platform } from 'react-native';
 import { claimCircle, listCircles, recordCircleSource } from './src/lib/api';
 import { markDayRead, takePushedDay } from './src/lib/pushed';
@@ -13,18 +13,19 @@ import { isConfigured } from './src/lib/config';
 import type { Circle } from './src/lib/circle';
 import { heardOutbox } from './src/lib/heard';
 import { ensureSignedIn } from './src/lib/supabase';
-import { CircleScreen } from './src/screens/CircleScreen';
+import { CircleScreen, type Tab } from './src/screens/CircleScreen';
 import { CirclesScreen } from './src/screens/CirclesScreen';
 import { CreateCircleScreen } from './src/screens/CreateCircleScreen';
 import { ImportScreen } from './src/screens/ImportScreen';
 import { WeekScreen } from './src/screens/WeekScreen';
-import { Body, Button, Title } from './src/ui/kit';
-import { fonts, useTheme } from './src/ui/theme';
+import { Body, Button, Page, Title } from './src/ui/kit';
+import { OnField } from './src/ui/theme';
+import { fields } from './src/ui/tokens';
 
 type Screen =
   | { name: 'circles' }
   | { name: 'create' }
-  | { name: 'circle'; circle: Circle }
+  | { name: 'circle'; circle: Circle; start?: Tab }
   | { name: 'week'; circle: Circle; fresh: boolean }
   | { name: 'import'; circle: Circle; fresh: boolean };
 
@@ -71,8 +72,7 @@ function rememberOwnLinks(circles: Circle[]) {
 }
 
 export default function App() {
-  const t = useTheme();
-  const [fontsReady] = useFonts({ BricolageGrotesque_400Regular, BricolageGrotesque_500Medium, BricolageGrotesque_800ExtraBold });
+  const [fontsReady] = useFonts({ Anton_400Regular, Inter_500Medium, Inter_700Bold });
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [circles, setCircles] = useState<Circle[]>([]);
   const [screen, setScreen] = useState<Screen>({ name: 'circles' });
@@ -104,25 +104,26 @@ export default function App() {
   let body;
   if (!isConfigured) {
     body = (
-      <View style={{ gap: 12 }}>
+      <Page field="sun">
         <Title>Almost there</Title>
-        <Body soft>Korda needs its backend settings. Copy athlete/.env.example to athlete/.env, fill it in, and restart.</Body>
-      </View>
+        <Body>Korda needs its backend settings. Copy athlete/.env.example to athlete/.env, fill it in, and restart.</Body>
+      </Page>
     );
   } else if (state === 'loading' || !fontsReady) {
-    body = <ActivityIndicator accessibilityLabel="Loading" color={t.ink} style={{ marginTop: 80 }} />;
+    body = <Page field="sun"><ActivityIndicator accessibilityLabel="Loading" color={fields.sun.ink} style={{ marginTop: 80 }} /></Page>;
   } else if (state === 'error') {
     body = (
-      <View style={{ gap: 12 }}>
+      <Page field="sun">
         <Title>We couldn't reach Korda</Title>
-        <Body soft>Check your connection and try again.</Body>
-        <Button label="Try again" onPress={load} />
-      </View>
+        <Body>Check your connection and try again.</Body>
+        <Button label="Try again" kind="main" onPress={load} />
+      </Page>
     );
   } else if (screen.name === 'create' || circles.length === 0) {
     body = (
       <CreateCircleScreen
         first={circles.length === 0}
+        claimFailed={claimFailed}
         onCancel={() => setScreen({ name: 'circles' })}
         onCreated={(circle) => {
           const arrival = takeArrival(webStore());
@@ -135,24 +136,26 @@ export default function App() {
     );
   } else if (screen.name === 'week') {
     const { circle } = screen;
-    body = <WeekScreen circle={circle} canCancel={!screen.fresh} onDone={() => setScreen({ name: 'circle', circle })}
+    body = <WeekScreen circle={circle} canCancel={!screen.fresh} onDone={() => setScreen({ name: 'circle', circle, start: screen.fresh ? 'circle' : 'trail' })}
       onImport={() => setScreen({ name: 'import', circle, fresh: screen.fresh })} />;
   } else if (screen.name === 'import') {
     const { circle, fresh } = screen;
-    body = <ImportScreen circle={circle} onDone={() => setScreen({ name: 'circle', circle })}
-      onBack={() => setScreen(fresh ? { name: 'week', circle, fresh } : { name: 'circle', circle })} />;
+    body = <ImportScreen circle={circle} onDone={() => setScreen({ name: 'circle', circle, start: fresh ? 'circle' : 'trail' })}
+      onBack={() => setScreen(fresh ? { name: 'week', circle, fresh } : { name: 'circle', circle, start: 'trail' })} />;
   } else if (screen.name === 'circle') {
     const { circle } = screen;
     body = (
       <CircleScreen
         key={circle.id}
         circle={circle}
+        start={screen.start}
+        onNew={() => setScreen({ name: 'create' })}
         onBack={circles.length > 1 ? () => setScreen({ name: 'circles' }) : null}
         onWeek={() => setScreen({ name: 'week', circle, fresh: false })}
         onImport={() => setScreen({ name: 'import', circle, fresh: false })}
         onChanged={(next) => {
           setCircles((all) => all.map((c) => (c.id === next.id ? next : c)));
-          setScreen({ name: 'circle', circle: next });
+          setScreen({ name: 'circle', circle: next, start: screen.start });
         }}
         onDeleted={() => {
           const rest = circles.filter((c) => c.id !== circle.id);
@@ -166,17 +169,15 @@ export default function App() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.ground }}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 24, paddingBottom: 56, maxWidth: 444, width: '100%', alignSelf: 'center', gap: 28 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <Text style={{ fontFamily: fontsReady ? fonts.display : undefined, fontSize: 30, letterSpacing: -0.9, color: t.ink }}>korda</Text>
-          {state === 'ready' && screen.name === 'circle' && circles.length > 0 ? (
-            <Button label="another goal" kind="text" onPress={() => setScreen({ name: 'create' })} style={{ minHeight: 30 }} />
-          ) : null}
-        </View>
-        {claimFailed ? <Body soft>That private link didn't open a goal. It may have been cut short; try copying it again.</Body> : null}
-        {body}
-      </ScrollView>
+    <SafeAreaView style={{ flex: 1 }}>
+      {claimFailed && circles.length > 0 ? (
+        <OnField value="cream">
+          <View style={{ backgroundColor: fields.cream.ground, padding: 16 }}>
+            <Body>That private link didn't open a goal. It may have been cut short; try copying it again.</Body>
+          </View>
+        </OnField>
+      ) : null}
+      {body}
       <StatusBar style="auto" />
     </SafeAreaView>
   );
