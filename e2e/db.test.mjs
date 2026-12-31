@@ -574,6 +574,101 @@ describe('training-day push (#40)', () => {
   });
 });
 
+describe('evening reminder (#55)', () => {
+  const utcToday = () => new Date().toISOString().slice(0, 10);
+  const due = async (hhmm, endpoint) =>
+    (await admin('/rest/v1/rpc/reminders_due', { method: 'POST', body: { p_now: `${utcToday()}T${hhmm}:00Z` } })).json.filter((r) => r.endpoint === endpoint);
+  const session = async (circle, extra = {}) =>
+    (await admin('/rest/v1/sessions', { method: 'POST', body: { circle_id: circle.id, day: utcToday(), kind: 'big', minutes: 75, ...extra }, headers: { prefer: 'return=representation' } })).json[0];
+  /** An athlete whose training-day message went out at `pushed` (null: not yet). */
+  async function athlete(pushed = '07:00', tz = 'UTC') {
+    const a = await newAthlete();
+    const circle = await seedCircle(a, { finish_date: '2030-01-01' });
+    const endpoint = `https://push.example.com/r-${crypto.randomUUID()}`;
+    await rpc('save_push_subscription', { p_endpoint: endpoint, p_p256dh: 'BKey', p_auth: 'auth', p_time_zone: tz }, { token: a.token });
+    if (pushed) sql(`update public.push_subscriptions set last_nudged_on = '${utcToday()}', last_nudged_at = '${utcToday()}T${pushed}:00Z' where endpoint = '${endpoint}'`);
+    return { a, circle, endpoint };
+  }
+
+  test('at 19:00 while the session is open; once a day; never from 22:00; never on a rest day', async () => {
+    const { circle, endpoint } = await athlete();
+    assert.deepEqual(await due('19:00', endpoint), [], 'rest day: nothing');
+    await session(circle);
+    assert.deepEqual(await due('18:59', endpoint), []);
+    const [row] = await due('19:00', endpoint);
+    assert.deepEqual([row.goal, row.circle_id, row.local_day], ['My first 10K', circle.id, utcToday()]);
+    assert.ok(row.word);
+    assert.equal((await due('21:59', endpoint)).length, 1);
+    assert.deepEqual(await due('22:00', endpoint), []);
+    await admin('/rest/v1/rpc/reminder_sent', { method: 'POST', body: { p_subscription_id: row.subscription_id, p_local_day: row.local_day } });
+    assert.deepEqual(await due('20:00', endpoint), [], 'never a second reminder');
+  });
+
+  test('a post or "not today" means no reminder; taking either back means there is one again', async () => {
+    const { a, circle, endpoint } = await athlete();
+    const s = await session(circle);
+    await rpc('not_today', { p_session_id: s.id }, { token: a.token });
+    assert.deepEqual(await due('19:00', endpoint), []);
+    await rpc('not_today', { p_session_id: s.id, p_not_today: false }, { token: a.token });
+    assert.equal((await due('19:00', endpoint)).length, 1);
+    await rpc('post_session', { p_session_id: s.id, p_line: 'Went well' }, { token: a.token });
+    assert.deepEqual(await due('19:00', endpoint), []);
+  });
+
+  test('a late session is over first: 30 minutes after start plus length, or not at all when that is too late', async () => {
+    const { circle, endpoint } = await athlete('17:30');
+    await session(circle, { starts_at: '18:00' });   // 75 minutes, so 19:45
+    assert.deepEqual(await due('19:44', endpoint), []);
+    assert.equal((await due('19:45', endpoint)).length, 1);
+    const early = await athlete('05:30');
+    await session(early.circle, { starts_at: '06:00' });
+    assert.equal((await due('19:00', early.endpoint)).length, 1, 'a morning session still waits for the evening');
+    const late = await athlete('17:00');
+    await session(late.circle, { starts_at: '23:00', minutes: 120 });   // over after midnight
+    for (const t of ['19:00', '21:45', '01:30']) assert.deepEqual(await due(t, late.endpoint), []);
+  });
+
+  test('follows the day\'s message by two hours, and never comes without it', async () => {
+    const { circle, endpoint } = await athlete('18:00');
+    await session(circle);
+    assert.deepEqual(await due('19:59', endpoint), []);
+    assert.equal((await due('20:00', endpoint)).length, 1);
+    const none = await athlete(null);
+    await session(none.circle);
+    assert.deepEqual(await due('21:00', none.endpoint), []);
+    // The real nudge_sent records the moment.
+    const id = sql(`select id from public.push_subscriptions where endpoint = '${none.endpoint}'`).trim();
+    await admin('/rest/v1/rpc/nudge_sent', { method: 'POST', body: { p_subscription_id: id, p_local_day: utcToday() } });
+    assert.equal(sql(`select last_nudged_at > now() - interval '1 minute' from public.push_subscriptions where id = '${id}'`).trim(), 't');
+  });
+
+  test('several goals today: one reminder, when the last session is over, for those still open', async () => {
+    const { a, circle, endpoint } = await athlete();
+    const second = await seedCircle(a, { name: 'The summit', finish_date: '2030-01-01' });
+    const s1 = await session(circle);
+    await session(second, { starts_at: '18:30', minutes: 60 });   // 20:00
+    assert.deepEqual(await due('19:00', endpoint), []);
+    assert.equal((await due('20:00', endpoint)).length, 2);
+    await rpc('post_session', { p_session_id: s1.id, p_line: 'Done' }, { token: a.token });
+    assert.deepEqual((await due('20:00', endpoint)).map((r) => r.goal), ['The summit']);
+  });
+
+  test('the athlete\'s own evening counts, not the server\'s', async () => {
+    const { circle, endpoint } = await athlete('05:00', 'Asia/Dubai');   // UTC+4, no summer time
+    await session(circle);
+    assert.deepEqual(await due('14:59', endpoint), []);
+    assert.equal((await due('15:00', endpoint)).length, 1);
+  });
+
+  test('server only: athletes and anon cannot list or mark reminders', async () => {
+    const { a } = await athlete();
+    for (const opts of [{ token: a.token }, {}]) {
+      assert.equal((await rpc('reminders_due', {}, opts)).ok, false);
+      assert.equal((await rpc('reminder_sent', { p_subscription_id: crypto.randomUUID(), p_local_day: utcToday() }, opts)).ok, false);
+    }
+  });
+});
+
 describe('session-playback: audio access', () => {
   test('R3: the owner can download a note; another athlete and anon cannot', async () => {
     const [a, b] = [await newAthlete(), await newAthlete()];
