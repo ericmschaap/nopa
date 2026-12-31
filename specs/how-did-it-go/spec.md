@@ -38,10 +38,39 @@ held messages SHALL not count. Nothing SHALL name who was not there.
 
 ### R4 — Not today
 "Not today" SHALL be one tap, ask no reason and tell no one. Posting later SHALL clear it, and
-a session that has a post cannot be marked "not today". It is offered on Today only.
+a session that has a post cannot be marked "not today". It is offered for today's session only, on
+Today and under "How did it go?".
 
 ### R5 — Late posts and taking a post down
 The athlete SHALL be able to post for a past session from its step on the trail, and to take a
 post down. Taking it down SHALL darken the step again and remove the photo from storage.
 Deleting the circle SHALL remove every photo in it. Photos uploaded but never posted SHALL be
 removed after a day.
+
+### R6 — One evening reminder (change 020, #55)
+On a training day whose session has neither a post nor "Not today", the system SHALL send the
+athlete one reminder, to each device where the training-day message is on. It SHALL come at
+19:00 where the athlete is, or 30 minutes after a session with a start time should be over
+(start plus length) when that is later, and at least two hours after the day's message. It
+SHALL NOT come from 22:00 on, the day after, on a rest day, on a day whose message never went
+out, or twice. Several goals with an open session make one reminder, once the last is over.
+
+It SHALL ask how the session went, say that "not today" is fine too, and name no one. Tapping
+it SHALL open "How did it go?" for that session, with "not today" there, also when the app was
+already open (the list of goals when several sessions are open).
+
+- GIVEN a session today without a start time, and nothing said about it yet
+  WHEN it is 19:00 where the athlete is
+  THEN one reminder arrives, and no second one.
+
+- GIVEN the athlete posted, or tapped "Not today", in the afternoon
+  WHEN it is 19:00
+  THEN nothing arrives.
+
+- GIVEN a 75-minute session at 18:00
+  WHEN it is 19:45 and the session is still open
+  THEN the reminder arrives (not at 19:00).
+
+Server: `reminders_due`, `reminder_sent` in `supabase/migrations/20261231000100_evening_reminder.sql`,
+sent by `korda-cron` (`push.ts`). App: `athlete/src/lib/pushed.ts`. Verified by `push.test.ts`,
+`e2e/db.test.mjs` (evening reminder) and `e2e/athlete-circles.spec.mjs`.

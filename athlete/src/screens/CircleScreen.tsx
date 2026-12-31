@@ -59,6 +59,8 @@ export function CircleScreen(props: {
   circle: Circle;
   /** Where to start: the circle, to send the link, right after making the goal. */
   start?: Tab;
+  /** Came from the evening reminder (#55): open "How did it go?" for this day's session. */
+  postDay?: string;
   /** Show a way back to the list (there is more than one goal). */
   onBack: (() => void) | null;
   onNew: () => void;
@@ -93,6 +95,7 @@ export function CircleScreen(props: {
   const [notice, setNotice] = useState<string | null>(null);
   const [editWords, setEditWords] = useState<{ sport: Sport; light: string; hard: string; big: string; showTitles: boolean } | null>(null);
   const loaded = useRef(false);
+  const postDay = useRef(props.postDay);
 
   const refresh = useCallback(async () => {
     setLoadError(false);
@@ -110,6 +113,9 @@ export function CircleScreen(props: {
       setNotes(list.map((n) => (n.heard_at === null && pending.includes(n.id) ? { ...n, heard_at: new Date().toISOString() } : n)));
       setSessions(plan);
       setRemoved(out);
+      const asked = plan.find((s) => s.day === postDay.current);
+      postDay.current = undefined;   // once: going back must not open it again
+      if (asked) setOver({ name: 'post', sessionId: asked.id });
       loaded.current = true;
       const back = await listReplies(list.filter((n) => n.heard_at).map((n) => n.id)).catch(() => []);
       setReplies(Object.fromEntries(back.map((r) => [r.note_id, r])));
@@ -219,7 +225,8 @@ export function CircleScreen(props: {
     return (
       <Page field="sun">
         <Button label="back" kind="text" onPress={() => openOver(null)} style={{ alignSelf: 'flex-start', marginBottom: -12 }} />
-        <HowDidItGo circleId={circle.id} athlete={circle.athlete_name} when={`${dayLabel(postSessionRow.day, today)}, ${named(postSessionRow.kind)}`} session={postSessionRow} post={postFor(postSessionRow)} onChanged={refresh} />
+        <HowDidItGo circleId={circle.id} athlete={circle.athlete_name} when={`${dayLabel(postSessionRow.day, today)}, ${named(postSessionRow.kind)}`} session={postSessionRow} post={postFor(postSessionRow)} onChanged={refresh}
+          onNotToday={postSessionRow.day === today && !postSessionRow.not_today_at ? async () => { await notToday(postSessionRow.id, true); await refresh(); openOver(null); } : undefined} />
       </Page>
     );
   }
@@ -376,8 +383,8 @@ export function CircleScreen(props: {
           <Body soft>{nudge === 'needs-home-screen' ? 'Add Korda to your home screen first (Share, then Add to Home Screen) and open it from there.'
             : nudge === 'unsupported' ? "This browser can't show it. Open your goal in Chrome, Edge, Firefox or Safari to turn it on."
               : nudge === 'blocked' ? "Notifications are blocked for Korda in this browser's settings. Allow them there first."
-                : nudge === 'on' ? `On, at ${hourLabel(prefs?.hour ?? 7)}, or 30 minutes before a session with a start time.`
-                  : 'One message on every training day, with who is with you.'}</Body>
+                : nudge === 'on' ? `On, at ${hourLabel(prefs?.hour ?? 7)}, or 30 minutes before a session with a start time. In the evening, a reminder if you haven't said how it went.`
+                  : 'One message on every training day, with who is with you, and a reminder in the evening if you haven\'t said how it went.'}</Body>
           {nudge === 'on' && prefs ? (
             <View testID="push-prefs">
               <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>

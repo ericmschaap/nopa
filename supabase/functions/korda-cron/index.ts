@@ -2,7 +2,8 @@
 //   1. Purge audio of removed messages and uploads never attached to a message, and photos of
 //      removed posts and deleted circles (#42).
 //   2. Send the one push of each training day (#40): who is with the athlete today.
-//   3. Email senders who asked to hear when their message was opened (once a sending address
+//   3. Send the evening reminder while today's session is still open (#55, change 020).
+//   4. Email senders who asked to hear when their message was opened (once a sending address
 //      exists: Vault korda_resend_key and korda_mail_from, see change 013).
 // Uses the service role key, which Supabase provides to edge functions. Callers must send the
 // shared secret in x-korda-cron. The secret and the VAPID keys come from function secrets when
@@ -11,7 +12,7 @@
 // a pair and stores it in Vault (korda_save_vapid).
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 import webpush from 'npm:web-push@3.6.7';
-import { bySubscription, pushText, pushUrl, type PushRow } from './push.ts';
+import { bySubscription, pushText, pushUrl, reminderText, reminderUrl, type PushRow, type ReminderRow } from './push.ts';
 import { openedEmail, type OpenedRow } from './opened.ts';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
@@ -61,7 +62,8 @@ async function settings(): Promise<Settings> {
   };
 }
 
-async function sendPushes(s: Settings): Promise<number> {
+/** Gets web push ready to send. False while there are no keys yet. */
+async function pushReady(s: Settings): Promise<boolean> {
   let publicKey = s.vapid_public, privateKey = s.vapid_private;
   if (!publicKey || !privateKey) {
     // First run: make the key pair here and keep it in Vault. The app reads the public half.
@@ -70,26 +72,30 @@ async function sendPushes(s: Settings): Promise<number> {
     if (error) throw error;
     const stored = await settings();
     publicKey = stored.vapid_public; privateKey = stored.vapid_private;
-    if (!publicKey || !privateKey) return 0;
+    if (!publicKey || !privateKey) return false;
   }
   webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') ?? 'https://ericmschaap.github.io/nopa/', publicKey, privateKey);
-  const appUrl = Deno.env.get('KORDA_APP_URL') ?? 'https://ericmschaap.github.io/nopa/app/';
+  return true;
+}
 
-  const { data, error } = await db.rpc('pushes_due', {});
-  if (error) throw error;
+const appUrl = Deno.env.get('KORDA_APP_URL') ?? 'https://ericmschaap.github.io/nopa/app/';
+
+type Device = Pick<PushRow, 'subscription_id' | 'endpoint' | 'p256dh' | 'auth' | 'local_day'>;
+type Notice = { title: string; body: string; url: string; tag: string };
+
+/** One notification per device, marked with `sentRpc` once it is out so it never goes twice. */
+async function notify<R extends Device>(rows: R[], notice: (rows: R[]) => Notice, ttlHours: number, sentRpc: 'nudge_sent' | 'reminder_sent'): Promise<number> {
   let sent = 0;
-  for (const rows of bySubscription(data as PushRow[])) {
-    const { subscription_id, endpoint, p256dh, auth, local_day } = rows[0];
-    const { title, body } = pushText(rows);
+  for (const mine of bySubscription(rows)) {
+    const { subscription_id, endpoint, p256dh, auth, local_day } = mine[0];
     try {
       // Urgency high, or iPhones in low-power mode may hold the push back until it is too late.
       await webpush.sendNotification(
         { endpoint, keys: { p256dh, auth } },
-        JSON.stringify({ title, body, url: pushUrl(appUrl, local_day) }),
-        { TTL: 6 * 3600, urgency: 'high' },
+        JSON.stringify(notice(mine)),
+        { TTL: ttlHours * 3600, urgency: 'high' },
       );
-      // Marked once sent: never a second push the same day.
-      await db.rpc('nudge_sent', { p_subscription_id: subscription_id, p_local_day: local_day });
+      await db.rpc(sentRpc, { p_subscription_id: subscription_id, p_local_day: local_day });
       sent++;
     } catch (e) {
       const status = (e as { statusCode?: number }).statusCode;
@@ -99,6 +105,22 @@ async function sendPushes(s: Settings): Promise<number> {
     }
   }
   return sent;
+}
+
+/** The one message of a training day (#40). */
+async function sendPushes(s: Settings): Promise<number> {
+  if (!(await pushReady(s))) return 0;
+  const { data, error } = await db.rpc('pushes_due', {});
+  if (error) throw error;
+  return notify(data as PushRow[], (rows) => ({ ...pushText(rows), url: pushUrl(appUrl, rows[0].local_day), tag: 'training-day' }), 6, 'nudge_sent');
+}
+
+/** The evening reminder (#55). Kept for two hours at most, so it never arrives the day after. */
+async function sendReminders(s: Settings): Promise<number> {
+  if (!(await pushReady(s))) return 0;
+  const { data, error } = await db.rpc('reminders_due', {});
+  if (error) throw error;
+  return notify(data as ReminderRow[], (rows) => ({ ...reminderText(rows), url: reminderUrl(appUrl, rows), tag: 'how-did-it-go' }), 2, 'reminder_sent');
 }
 
 async function sendOpenedEmails(): Promise<number> {
@@ -136,6 +158,7 @@ Deno.serve(async (req) => {
   try { result.purged = await purgeAudio(); } catch (e) { result.purgeError = (e as Error).message; }
   try { result.photosPurged = await purgePhotos(); } catch (e) { result.photoPurgeError = (e as Error).message; }
   try { result.pushed = await sendPushes(s); } catch (e) { result.pushError = (e as Error).message; }
+  try { result.reminded = await sendReminders(s); } catch (e) { result.remindError = (e as Error).message; }
   try { result.emailed = await sendOpenedEmails(); } catch (e) { result.emailError = (e as Error).message; }
   return Response.json(result);
 });

@@ -51,7 +51,8 @@ Messages opened on a day SHALL stay under that day, to read or play again.
 The system SHALL let the athlete turn on a notification in this browser and SHALL then send
 exactly one on every training day, whether or not anyone wrote: at the hour the athlete picks
 (default 7:00), or 30 minutes before the session when it has a start time (from a calendar
-import). Never after 21:00, never a second one in a day, never "did you train?".
+import). Never after 21:00, and never this message twice in a day. The only other notification
+on a training day is the evening reminder (how-did-it-go R6).
 
 It SHALL carry the whole day: "Anna, Ben and 2 others are with you for today's long one." and
 the start of the first written message, unless the athlete chose names only for the lock
@@ -62,7 +63,7 @@ athlete is told to add the app to the home screen first (iOS allows web push onl
 
 - GIVEN the push is on at 7:00 and today is a training day with nothing yet
   WHEN it is 7:00 where the athlete is
-  THEN one notification arrives, and no second one that day.
+  THEN one notification arrives, and the day's message does not come again.
 
 - GIVEN a session imported with a start time of 18:00
   WHEN it is 17:30 where the athlete is

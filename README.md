@@ -95,8 +95,9 @@ that checks it in the archived change's `tasks.md`.
 - **Opening.** Under Today the athlete sees everything left for today or earlier, and the "any
   time" ones, as cards. Messages for a later day stay closed until that morning. Reading or
   starting to play marks a message opened (saved on the phone first, sent when there is signal).
-- **Morning message.** Web push, no account: a job every 15 minutes (`korda-cron`) sends one line
-  between 7 and 12 local time on a training day with messages waiting.
+- **Training-day message.** Web push, no account: a job every 15 minutes (`korda-cron`) sends one
+  on every training day at the athlete's hour, and one evening reminder while the session is
+  still open.
 - **Deleting.** A sender removes their message with a token only their browser holds; the athlete
   removes any message or the whole goal. Audio is purged from storage within 15 minutes.
 - **In-session playback (phase 2).** The spacing and session engine in `athlete/src/lib/` stay,

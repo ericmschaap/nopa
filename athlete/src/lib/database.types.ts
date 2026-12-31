@@ -233,14 +233,14 @@ isOneToOne: true
                   ]
                 },"push_subscriptions": {
                   Row: {
-                    "auth": string,"created_at": string,"endpoint": string,"id": string,"last_nudged_on": string | null,"names_only": boolean,"nudge_hour": number,"owner_id": string,"p256dh": string,"time_zone": string
+                    "auth": string,"created_at": string,"endpoint": string,"id": string,"last_nudged_at": string | null,"last_nudged_on": string | null,"last_reminded_on": string | null,"names_only": boolean,"nudge_hour": number,"owner_id": string,"p256dh": string,"time_zone": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "auth": string,"created_at"?: string,"endpoint": string,"id"?: string,"last_nudged_on"?: string | null,"names_only"?: boolean,"nudge_hour"?: number,"owner_id"?: string,"p256dh": string,"time_zone": string
+                    "auth": string,"created_at"?: string,"endpoint": string,"id"?: string,"last_nudged_at"?: string | null,"last_nudged_on"?: string | null,"last_reminded_on"?: string | null,"names_only"?: boolean,"nudge_hour"?: number,"owner_id"?: string,"p256dh": string,"time_zone": string
                   }
                   Update: {
-                    "auth"?: string,"created_at"?: string,"endpoint"?: string,"id"?: string,"last_nudged_on"?: string | null,"names_only"?: boolean,"nudge_hour"?: number,"owner_id"?: string,"p256dh"?: string,"time_zone"?: string
+                    "auth"?: string,"created_at"?: string,"endpoint"?: string,"id"?: string,"last_nudged_at"?: string | null,"last_nudged_on"?: string | null,"last_reminded_on"?: string | null,"names_only"?: boolean,"nudge_hour"?: number,"owner_id"?: string,"p256dh"?: string,"time_zone"?: string
                   }
                   Relationships: [
                     
@@ -461,6 +461,14 @@ isOneToOne: false
                            },
 "release_note":
 { Args: { "p_note_id": string }; Returns: undefined
+                           },
+"reminder_sent":
+{ Args: { "p_local_day": string,"p_subscription_id": string }; Returns: undefined
+                           },
+"reminders_due":
+{ Args: { "p_now"?: string }; Returns: {
+              "auth": string,"circle_id": string,"endpoint": string,"goal": string,"local_day": string,"p256dh": string,"subscription_id": string,"word": string
+            }[]
                            },
 "remove_my_message":
 { Args: { "p_delete_token": string }; Returns: boolean

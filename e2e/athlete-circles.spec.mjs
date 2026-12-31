@@ -228,3 +228,22 @@ test('plan R6: bring in a plan from a calendar link, and say so when a link is n
   const rows = (await admin(`/rest/v1/sessions?circle_id=eq.${circle.id}&day=gte.${day(0)}`)).json;
   expect(rows).toHaveLength(3);
 });
+
+test('#55: the evening reminder opens "How did it go?", where "not today" is one tap', async ({ page }) => {
+  const { circle, sessions } = await athleteWithCircle(page, { plan: [[0, 'hard', 45]] });
+  // A message still waiting must not get in the way.
+  await sendText(circle, 'Anna', 'Go well!', { sessionId: sessions[0].id });
+  const reminder = `${ATHLETE_URL}/?howdiditgo=${day(0)}&goal=${circle.id}`;
+  await page.goto(reminder);
+  await expect(page.getByTestId('post-composer')).toBeVisible();
+  expect(new URL(page.url()).search).toBe('');
+  await page.getByTestId('post-not-today').click();
+  await expect(page.getByTestId('today')).toBeVisible();
+  expect((await admin(`/rest/v1/sessions?id=eq.${sessions[0].id}&select=not_today_at`)).json[0].not_today_at).toBeTruthy();
+
+  // Going back from it stays back.
+  await page.goto(reminder);
+  await page.getByRole('button', { name: 'back', exact: true }).click();
+  await refresh(page);
+  await expect(page.getByTestId('post-composer')).toHaveCount(0);
+});

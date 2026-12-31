@@ -7,7 +7,7 @@ import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { Platform } from 'react-native';
 import { claimCircle, listCircles, recordCircleSource } from './src/lib/api';
-import { markDayRead, takePushedDay } from './src/lib/pushed';
+import { markDayRead, takePushedDay, takeReminder } from './src/lib/pushed';
 import { arrivalFrom, rememberArrival, takeArrival, webStore, withoutArrival } from './src/lib/source';
 import { isConfigured } from './src/lib/config';
 import type { Circle } from './src/lib/circle';
@@ -25,7 +25,7 @@ import { fields } from './src/ui/tokens';
 type Screen =
   | { name: 'circles' }
   | { name: 'create' }
-  | { name: 'circle'; circle: Circle; start?: Tab }
+  | { name: 'circle'; circle: Circle; start?: Tab; postDay?: string }
   | { name: 'week'; circle: Circle; fresh: boolean }
   | { name: 'import'; circle: Circle; fresh: boolean };
 
@@ -88,10 +88,12 @@ export default function App() {
       if (hadLink && !(await claimFromLink())) setClaimFailed(true);
       void heardOutbox.flush(); // anything opened last time without signal
       const pushed = takePushedDay();
+      const reminded = takeReminder();
       const list = await listCircles();
       if (pushed) await markDayRead(list, pushed).catch(() => undefined);
       setCircles(list);
-      if (list.length === 1) setScreen({ name: 'circle', circle: list[0] });
+      const first = list.length === 1 ? list[0] : list.find((c) => c.id === reminded?.circleId);
+      if (first) setScreen({ name: 'circle', circle: first, postDay: reminded?.day });
       setState('ready');
     } catch {
       setState('error');
@@ -149,6 +151,7 @@ export default function App() {
         key={circle.id}
         circle={circle}
         start={screen.start}
+        postDay={screen.postDay}
         onNew={() => setScreen({ name: 'create' })}
         onBack={circles.length > 1 ? () => setScreen({ name: 'circles' }) : null}
         onWeek={() => setScreen({ name: 'week', circle, fresh: false })}

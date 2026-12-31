@@ -6,13 +6,22 @@ import type { Circle } from './circle';
 import { heardOutbox } from './heard';
 import { isoDay, openNow } from './plan';
 
-/** The day in ?pushed=, removed from the address so a reload doesn't count again. */
-export function takePushedDay(): string | null {
+/** The day in ?pushed= (the day's message), removed from the address so a reload doesn't count again. */
+export const takePushedDay = () => takeDay('pushed');
+/** ?howdiditgo=YYYY-MM-DD&goal=<circle> (the evening reminder, #55): open "How did it go?" for that day's session. */
+export function takeReminder(): { day: string; circleId: string | null } | null {
+  const circleId = Platform.OS === 'web' && typeof window !== 'undefined' ? new URL(window.location.href).searchParams.get('goal') : null;
+  const day = takeDay('howdiditgo');
+  return day ? { day, circleId } : null;
+}
+
+function takeDay(param: string): string | null {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
   const url = new URL(window.location.href);
-  const day = url.searchParams.get('pushed');
+  const day = url.searchParams.get(param);
   if (!day) return null;
-  url.searchParams.delete('pushed');
+  url.searchParams.delete(param);
+  if (param === 'howdiditgo') url.searchParams.delete('goal');
   window.history.replaceState(null, '', url.toString());
   return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
 }

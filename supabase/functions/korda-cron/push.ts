@@ -59,9 +59,21 @@ export function pushText(rows: PushRow[]): { title: string; body: string } {
   return { title, body: rows.map(line).join(' ') };
 }
 
+/** A session of today that is still open in the evening (#55). */
+export type ReminderRow = Pick<PushRow, 'subscription_id' | 'endpoint' | 'p256dh' | 'auth' | 'local_day' | 'circle_id' | 'goal' | 'word'>;
+
+/** The evening reminder: a question, with "not today" as good an answer as any. No names, no words from the circle. */
+export function reminderText(rows: ReminderRow[]): { title: string; body: string } {
+  const what = rows.length === 1 ? `today's ${named(rows[0].word)}` : "today's sessions";
+  return {
+    title: rows.length === 1 ? rows[0].goal : 'Today',
+    body: `How did ${what} go? A photo or a line is enough, and "not today" is fine too.`,
+  };
+}
+
 /** Group the due rows by device: one notification each. */
-export function bySubscription(rows: PushRow[]): PushRow[][] {
-  const out = new Map<string, PushRow[]>();
+export function bySubscription<R extends { subscription_id: string }>(rows: R[]): R[][] {
+  const out = new Map<string, R[]>();
   for (const r of rows) out.set(r.subscription_id, [...(out.get(r.subscription_id) ?? []), r]);
   return [...out.values()];
 }
@@ -70,5 +82,13 @@ export function bySubscription(rows: PushRow[]): PushRow[][] {
 export function pushUrl(appUrl: string, day: string): string {
   const url = new URL(appUrl);
   url.searchParams.set('pushed', day);   // not ?from=, which says where an athlete came from (013)
+  return url.toString();
+}
+
+/** Where tapping the evening reminder leads: "How did it go?" for that day's session, or the list of goals when several are open. */
+export function reminderUrl(appUrl: string, rows: ReminderRow[]): string {
+  const url = new URL(appUrl);
+  url.searchParams.set('howdiditgo', rows[0].local_day);
+  if (rows.length === 1) url.searchParams.set('goal', rows[0].circle_id);
   return url.toString();
 }

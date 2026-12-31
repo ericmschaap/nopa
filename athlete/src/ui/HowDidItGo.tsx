@@ -20,6 +20,8 @@ export function HowDidItGo(props: {
   session: PlanSession;
   post: PostRow | null;
   onChanged: () => Promise<void> | void;
+  /** Today only: one tap, no reason, tells no one. */
+  onNotToday?: () => Promise<void>;
 }) {
   const t = useTheme();
   const { session, post } = props;
@@ -97,6 +99,7 @@ export function HowDidItGo(props: {
       <Field testID="post-line-input" label="A line, if you like" value={line} maxLength={MAX_LINE} multiline style={{ minHeight: 110 }} onChangeText={setLine} />
       <Button testID="post-send" label="Post" kind="main" disabled={busy || (!photo && !line.trim())} onPress={send} />
       <Body soft>Only you see this for now.</Body>
+      {props.onNotToday ? <Button testID="post-not-today" label="not today" kind="text" disabled={busy} onPress={() => act(props.onNotToday!)} /> : null}
       {error ? <Oops>{error}</Oops> : null}
     </View>
   );

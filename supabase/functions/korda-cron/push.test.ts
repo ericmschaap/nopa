@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bySubscription, clip, pushText, pushUrl, whoIsWithYou, type PushRow } from './push.ts';
+import { bySubscription, clip, pushText, pushUrl, reminderText, reminderUrl, whoIsWithYou, type PushRow } from './push.ts';
 
 const row = (over: Partial<PushRow> = {}): PushRow => ({
   subscription_id: 's1', endpoint: 'e', p256dh: 'p', auth: 'a', local_day: '2027-01-04', names_only: false,
@@ -52,4 +52,25 @@ test('teasers are cut at a word, with an ellipsis', () => {
 
 test('tapping the push opens the app for that day', () => {
   assert.equal(pushUrl('https://x.github.io/nopa/app/', '2027-01-04'), 'https://x.github.io/nopa/app/?pushed=2027-01-04');
+});
+
+test('the evening reminder asks how it went, and "not today" is a fine answer', () => {
+  assert.deepEqual(reminderText([row()]), {
+    title: 'Berlin', body: 'How did today\'s long run go? A photo or a line is enough, and "not today" is fine too.',
+  });
+  assert.match(reminderText([row({ word: 'easy' })]).body, /^How did today's easy one go\?/);
+  const names = reminderText([row({ names: ['Anna'], teaser: 'Secret words' })]).body;
+  assert.doesNotMatch(names, /Anna|Secret|missed|forgot|did you/i);
+});
+
+test('several open sessions make one reminder', () => {
+  const t = reminderText([row(), row({ circle_id: 'c2', goal: 'The summit' })]);
+  assert.equal(t.title, 'Today');
+  assert.match(t.body, /^How did today's sessions go\?/);
+});
+
+test('tapping the reminder opens "How did it go?" for that day, not the messages', () => {
+  const app = 'https://x.github.io/nopa/app/';
+  assert.equal(reminderUrl(app, [row()]), `${app}?howdiditgo=2027-01-04&goal=c1`);
+  assert.equal(reminderUrl(app, [row(), row({ circle_id: 'c2' })]), `${app}?howdiditgo=2027-01-04`, 'several: the athlete picks');
 });
